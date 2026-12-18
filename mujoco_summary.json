@@ -1,0 +1,15 @@
+{
+  "engine": "MuJoCo 4.2.0",
+  "generated": "2026-12-17",
+  "exo_mass_kg": 66.112,
+  "wearer_90kg_total_kg": 156.112,
+  "summaryRows": [
+    ["MuJoCo 4.2 (masa CAD)", "66,112 kg (0,0 mm error COM vs Rev J)"],
+    ["Equilibrio de pie (90 kg)", "ΣFz = 1531,5 N (0,00 %) · 77,8 W (1,66 A)"],
+    ["Marcha 0,55 m/s (90 kg)", "X8 61,4 · Hip 62,4 · Knee 123,4 N·m · 215 W"],
+    ["Giro baño ±22,5° (90 kg)", "X8 81,9 N·m (SF 1,47×) · 9,3 A pico · 171 W"],
+    ["Escaleras / STS (90 kg)", "Knee 225,8 / 204,8 N·m · 37,0 / 40,5 A pico"],
+    ["Paro Hold activo (30°)", "0,0 mm caída · 53,8 N·m · 180,8 W (3,86 A)"],
+    ["Corte contactor (0 N·m)", "Tope rodilla 0,321 s · piso 0,829 s (2,33 m/s)"]
+  ]
+}

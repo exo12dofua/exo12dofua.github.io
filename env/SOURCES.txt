@@ -1,0 +1,9 @@
+Photographic HDRIs used by the web viewer to light and reflect in the model (2k equirectangular .hdr).
+They are not shown as backgrounds (a projected 360 photo warps anything near its camera).
+Source: Poly Haven, https://polyhaven.com (license CC0, no attribution required).
+Downloaded 15 Dec 2026 from dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/
+  dancing_hall_2k.hdr          -> Dark
+  round_platform_2k.hdr        -> Campus
+  cyclorama_hard_light_2k.hdr  -> White
+Lab uses the 3D biomechanics lab in lab.js, which renders its own reflection map.
+Loader: three.js r170 examples/jsm/loaders/RGBELoader.js from cdn.jsdelivr.net/npm/three@0.170.0

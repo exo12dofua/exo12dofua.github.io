@@ -1,0 +1,1453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Exo6DOF Rev J — Universidad del Atlántico</title>
+  <style>
+    :root {
+      --ua-navy: #00378B;
+      --ua-orange: #D95F02;
+      --bg-surface: rgba(250, 251, 253, 0.90);
+      --border: rgba(15, 23, 42, 0.14);
+      --border-strong: rgba(15, 23, 42, 0.24);
+      --ink: #0f172a;
+      --ink-muted: #526075;
+      --active-bg: #0f172a;
+      --active-ink: #ffffff;
+      --hover-bg: rgba(15, 23, 42, 0.06);
+      --mono: ui-monospace, "Cascadia Mono", "SFMono-Regular", Consolas, Menlo, monospace;
+      --sans: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+    }
+
+    body.theme-dark {
+      --bg-surface: rgba(18, 22, 30, 0.88);
+      --border: rgba(255, 255, 255, 0.13);
+      --border-strong: rgba(255, 255, 255, 0.24);
+      --ink: #eceff4;
+      --ink-muted: #8b98ab;
+      --active-bg: #eceff4;
+      --active-ink: #0f172a;
+      --hover-bg: rgba(255, 255, 255, 0.08);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      font-family: var(--sans);
+      background: #e6ebf1; color: var(--ink);
+      user-select: none; -webkit-font-smoothing: antialiased;
+    }
+    #canvas-wrap { position: fixed; inset: 0; width: 100%; height: 100%; }
+    canvas { display: block; width: 100%; height: 100%; }
+
+    /* Minimal Architectural Loader */
+    #loader {
+      position: fixed; inset: 0; z-index: 50;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: #f4f6f9; color: #0f172a;
+      transition: opacity 0.4s ease, visibility 0.4s ease;
+    }
+    #loader.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    .loader-logo { height: 52px; margin-bottom: 20px; }
+    .loader-bar-wrap { width: 200px; height: 2px; background: rgba(15, 23, 42, 0.12); overflow: hidden; }
+    .loader-bar { height: 100%; width: 0%; background: var(--ua-navy); transition: width 0.15s ease; }
+    .loader-sub { margin-top: 12px; font-family: var(--mono); font-size: 11px; color: #526075; letter-spacing: 0.03em; }
+
+    /* Top-Left Editorial Title Mark (no card box, no technical subtitle) */
+    #brand {
+      position: fixed; top: 20px; left: 22px; z-index: 20;
+      display: flex; align-items: center; gap: 11px;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+    #brand img {
+      height: 34px; width: auto; display: block;
+      background: #ffffff; padding: 3px 4px; border: 1px solid var(--border);
+    }
+    .brand-copy {
+      display: flex; flex-direction: column; gap: 1px;
+      border-left: 1px solid var(--border-strong); padding-left: 11px;
+    }
+    .brand-title {
+      font-size: 13px; font-weight: 600; letter-spacing: 0.01em; line-height: 1.2;
+      color: var(--ink);
+    }
+    .brand-uni {
+      font-size: 11px; font-weight: 400; color: var(--ink-muted); letter-spacing: 0.01em;
+    }
+
+    /* Prominent Back-to-Presentation button in Demo Mode */
+    #btn-back-pres {
+      position: fixed; top: 64px; left: 22px; z-index: 24;
+      appearance: none;
+      display: inline-flex; align-items: center; gap: 7px;
+      height: 34px; padding: 0 13px;
+      background: var(--bg-surface);
+      border: 1px solid var(--ua-navy);
+      color: var(--ua-navy);
+      font-family: var(--sans); font-size: 12.5px; font-weight: 600;
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease, opacity 0.25s ease;
+    }
+    #btn-back-pres:hover { background: var(--ua-navy); color: #ffffff; }
+    body.theme-dark #btn-back-pres { border-color: #7cb3ff; color: #dbeafe; }
+    body.theme-dark #btn-back-pres:hover { background: #1d5ec4; color: #ffffff; border-color: #1d5ec4; }
+    body.in-menu #btn-back-pres,
+    body.hud-hidden #btn-back-pres { opacity: 0 !important; pointer-events: none !important; }
+
+    /* Top-Right Minimal Instrument Readout (hairline Swiss engineering style) */
+    #telemetry {
+      position: fixed; top: 20px; right: 22px; z-index: 20;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      padding: 9px 12px; min-width: 204px;
+      font-family: var(--mono);
+      transition: opacity 0.25s ease;
+    }
+    .tel-head {
+      display: flex; justify-content: space-between; align-items: baseline;
+      padding-bottom: 6px; margin-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+      font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase;
+      color: var(--ink-muted);
+    }
+    .tel-head strong { color: var(--ink); font-weight: 600; }
+    .tel-grid {
+      display: grid; grid-template-columns: 58px 56px 56px; gap: 3px 8px;
+      font-size: 11px; font-variant-numeric: tabular-nums;
+    }
+    .tel-col {
+      font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase;
+      color: var(--ink-muted); text-align: right; padding-bottom: 2px;
+    }
+    .tel-lbl { color: var(--ink-muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; }
+    .tel-val { text-align: right; color: var(--ink); font-weight: 500; }
+    .tel-spring { color: var(--ua-navy); font-weight: 600; }
+    body.theme-dark .tel-spring { color: #7cb3ff; }
+
+    /* Bottom Flat CAD-Style Control Strip */
+    #toolbar {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+      z-index: 20;
+      display: flex; align-items: center; flex-wrap: nowrap;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      padding: 4px;
+      gap: 2px;
+      max-width: calc(100vw - 96px);
+      overflow-x: auto;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    .tb-sep {
+      width: 1px; height: 18px; background: var(--border); margin: 0 5px; flex-shrink: 0;
+    }
+    .tb-lbl {
+      font-family: var(--mono); font-size: 9px; text-transform: uppercase;
+      letter-spacing: 0.08em; color: var(--ink-muted); padding: 0 5px; flex-shrink: 0;
+    }
+    button.tb-btn {
+      appearance: none; border: none; background: transparent;
+      color: var(--ink-muted); font-family: var(--sans); font-size: 11.5px; font-weight: 500;
+      height: 28px; padding: 0 9px; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 5px;
+      white-space: nowrap; flex-shrink: 0;
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+    button.tb-btn:hover { background: var(--hover-bg); color: var(--ink); }
+    button.tb-btn.active { background: var(--active-bg); color: var(--active-ink); }
+    button.tb-btn svg { width: 12px; height: 12px; fill: currentColor; display: block; }
+
+    /* Corner Minimal UI Toggle */
+    #hud-toggle {
+      position: fixed; bottom: 18px; right: 22px; z-index: 25;
+      appearance: none; background: var(--bg-surface);
+      border: 1px solid var(--border); color: var(--ink-muted);
+      font-family: var(--mono); font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase;
+      height: 38px; padding: 0 11px; cursor: pointer;
+      transition: color 0.12s ease, border-color 0.12s ease;
+    }
+    #hud-toggle:hover { color: var(--ink); border-color: var(--border-strong); }
+
+    body.hud-hidden #brand,
+    body.hud-hidden #telemetry,
+    body.hud-hidden #toolbar {
+      opacity: 0; pointer-events: none;
+    }
+    body.hud-hidden #toolbar { transform: translate(-50%, 10px); }
+
+    /* While the opening sequence plays (menu.js), the page loader stays dark and empty under it */
+    html.intro #loader { background: #070d1f; }
+    html.intro #loader > * { visibility: hidden; }
+  </style>
+  <script>if (!/[?&]nointro\b/.test(location.search)) document.documentElement.classList.add('intro');</script>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./vendor/three.module.min.js",
+      "three/addons/": "./vendor/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+
+  <div id="loader">
+    <img class="loader-logo" src="./UA_Logo_Institucional.svg" alt="Universidad del Atlántico" />
+    <div class="loader-bar-wrap"><div id="loader-bar" class="loader-bar"></div></div>
+    <div id="loader-sub" class="loader-sub">LOADING MODEL…</div>
+  </div>
+
+  <header id="brand">
+    <img src="./UA_Logo_Institucional.svg" alt="Universidad del Atlántico" />
+    <div class="brand-copy">
+      <div class="brand-title">Exo6DOF · Rev J</div>
+      <div class="brand-uni">Universidad del Atlántico</div>
+    </div>
+  </header>
+
+  <button id="btn-back-pres" title="Volver al menú de presentación (Esc)">← Volver a presentación</button>
+
+  <aside id="telemetry" aria-label="6-DOF joint kinematics">
+    <div class="tel-head">
+      <span id="tel-mode">Walk</span>
+      <strong id="tel-speed">0.57 m/s</strong>
+    </div>
+    <div class="tel-grid">
+      <div></div><div class="tel-col">L</div><div class="tel-col">R</div>
+      <div class="tel-lbl">Yaw</div><div class="tel-val" id="t-yl">+0.0°</div><div class="tel-val" id="t-yr">+0.0°</div>
+      <div class="tel-lbl">Hip</div><div class="tel-val" id="t-hl">+0.0°</div><div class="tel-val" id="t-hr">+0.0°</div>
+      <div class="tel-lbl">Knee</div><div class="tel-val" id="t-kl">+0.0°</div><div class="tel-val" id="t-kr">+0.0°</div>
+      <div class="tel-lbl">Ankle</div><div class="tel-val" id="t-al">+0.0°</div><div class="tel-val" id="t-ar">+0.0°</div>
+      <div class="tel-lbl">Spring</div><div class="tel-val tel-spring" id="t-sl">165.0</div><div class="tel-val tel-spring" id="t-sr">165.0</div>
+    </div>
+  </aside>
+
+  <nav id="toolbar" aria-label="Viewer controls">
+    <button id="btn-menu" class="tb-btn" title="Design process &amp; main menu (Esc)">Diseño</button>
+    <button id="btn-parts" class="tb-btn" title="Per-part 2D CAD drawings &amp; 3D inspector (P)">CAD Parts</button>
+    <button id="btn-elec" class="tb-btn" title="Rev J Electrical &amp; CAN Schematic (E)">Esquema</button>
+    <div class="tb-sep"></div>
+    <span class="tb-lbl">Motion</span>
+    <button class="tb-btn mot-btn active" data-mot="Walk" title="Treadmill walking (1)">Walk</button>
+    <button class="tb-btn mot-btn" data-mot="HipYawTurn" title="Multi-step tight-space bathroom hip-yaw turn (2)">Hip Turn</button>
+    <button class="tb-btn mot-btn" data-mot="Stairs" title="3-step clinical staircase ascent (3)">Stairs</button>
+    <button class="tb-btn mot-btn" data-mot="SitToStand" title="Sit-to-stand from 45 cm chair (4)">Sit-Stand</button>
+    <div class="tb-sep"></div>
+    <button id="btn-play" class="tb-btn active" title="Play / Pause (Space)">
+      <svg id="ico-pause" viewBox="0 0 12 12"><rect x="2" y="1.5" width="3" height="9"/><rect x="7" y="1.5" width="3" height="9"/></svg>
+      <svg id="ico-play" viewBox="0 0 12 12" style="display:none"><polygon points="2.5,1.5 10.5,6 2.5,10.5"/></svg>
+      <span id="txt-play">Play</span>
+    </button>
+    <button class="tb-btn spd-btn" data-spd="0.4">0.4×</button>
+    <button class="tb-btn spd-btn active" data-spd="1.0">1×</button>
+    <button id="btn-orbit" class="tb-btn active" title="Toggle Auto-Orbit">Orbit</button>
+
+    <div class="tb-sep"></div>
+    <button id="btn-cadline" class="tb-btn" title="Technical CAD Line / Hidden-Line mode (L)">CAD Line</button>
+    <button id="btn-cover" class="tb-btn" title="Dorsal PETG cover: Solid / X-Ray / Hidden (C)">Cover</button>
+
+    <div class="tb-sep"></div>
+    <span class="tb-lbl">Cam</span>
+    <button class="tb-btn cam-btn active" data-cam="hero">3/4</button>
+    <button class="tb-btn cam-btn" data-cam="rear">Rear</button>
+    <button class="tb-btn cam-btn" data-cam="spring">Ankle</button>
+    <button class="tb-btn cam-btn" data-cam="side">Side</button>
+
+    <div class="tb-sep"></div>
+    <span class="tb-lbl">Env</span>
+    <button class="tb-btn bg-btn active" data-bg="lab">Lab</button>
+    <button class="tb-btn bg-btn" data-bg="showroom">Dark</button>
+    <button class="tb-btn bg-btn" data-bg="plaza">Campus</button>
+    <button class="tb-btn bg-btn" data-bg="studio">White</button>
+
+    <div class="tb-sep"></div>
+    <button id="btn-sound" class="tb-btn" title="Sound on/off (M)">Sound</button>
+    <button id="btn-real" class="tb-btn active" title="Surface detail, cloth sheen and contact shadow">Detail</button>
+    <button id="btn-hd" class="tb-btn active" title="HD supersampling">HD</button>
+  </nav>
+
+  <button id="hud-toggle" title="Toggle Interface (H)">UI</button>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+    import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+    import { applyRealism, createContactShadow } from './realism.js?v=6';
+    import { createSound, measureGait } from './sound.js?v=6';
+    import { createBiomechLab } from './lab.js?v=7';
+    import { createIntroMenu } from './menu.js?v=19';
+    import { createPartsExplorer } from './parts_explorer.js?v=3';
+    import { createCrutches } from './crutches.js?v=3';
+    // Sound is on by default. Browsers refuse audio until the first click or key press on the page, so it starts on the
+    // first interaction (orbiting the camera counts). The Sound button or M turns it off; ?mute starts with it off.
+    let sound = null;
+    let menuUI = null;      // opening sequence + main menu (menu.js), created further down
+    let soundWanted = !new URLSearchParams(location.search).has('mute');
+    let exoModel = null;
+    let crutches = null;
+
+    // Lab = a 3D biomechanics lab (lab.js): real geometry, nothing warps as the camera moves. Dark / Campus / White keep
+    // their drawn backdrops, lit and reflected by real photos (Poly Haven CC0 HDRIs in ./env, see env/SOURCES.txt).
+
+    // Surface detail + cloth sheen + contact shadow (realism.js). The Detail button or ?basic turns it off.
+    // Phones and tablets start with it off (heavier shaders, small screen); the Detail button or ?detail turns it on.
+    const isMobile = navigator.userAgentData?.mobile
+      || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
+      || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));   // iPadOS reports a Mac
+    const qs = new URLSearchParams(location.search);
+    let realOn = qs.has('detail') || (!qs.has('basic') && !isMobile);
+    let realism = null, contact = null, contactOpacity = 0.55;
+
+    // -----------------------------------------------------------------------
+    // 1. RENDERER, SCENE, CAMERA & ORBIT CONTROLS
+    // -----------------------------------------------------------------------
+    const container = document.getElementById('canvas-wrap');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+
+    // HD: render above the display's own pixel ratio and let the browser downsample (supersampling on top of MSAA).
+    // Levels are multiples of the display ratio, capped at ~8.3 MP (4K) of canvas; if the GPU drops below ~45 fps
+    // the viewer steps down one level. The HD button switches back to the display's own ratio. Add ?sd to start off.
+    const HD_LEVELS = [2.0, 1.5, 1.0];
+    const HD_PIXEL_BUDGET = 3840 * 2160;
+    let hdOn = !new URLSearchParams(location.search).has('sd');
+    let hdLevel = 0;
+    function displayRatio() { return Math.max(1, window.devicePixelRatio || 1); }
+    function hdRatio(level) {
+      const css = window.innerWidth * window.innerHeight;
+      for (let i = level; i < HD_LEVELS.length; i++) {
+        const r = displayRatio() * HD_LEVELS[i];
+        if (css * r * r <= HD_PIXEL_BUDGET || i === HD_LEVELS.length - 1) return { r: Math.min(r, 4), level: i };
+      }
+    }
+    function applyQuality() {
+      let r = Math.min(displayRatio(), 2);
+      if (hdOn) { const q = hdRatio(hdLevel); hdLevel = q.level; r = q.r; }
+      renderer.setPixelRatio(r);
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      const b = document.getElementById('btn-hd');
+      if (b) {
+        b.classList.toggle('active', hdOn);
+        b.title = `HD supersampling: ${hdOn ? 'on' : 'off'} (canvas ${renderer.domElement.width}×${renderer.domElement.height}, ${r.toFixed(2)}× pixel ratio)`;
+      }
+    }
+    applyQuality();
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.00;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = envTex;
+
+    const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.05, 80);
+    camera.position.set(3.05, 1.48, 2.75);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.065;
+    controls.target.set(0.0, 0.84, 0.0);
+    controls.minDistance = 0.35;
+    controls.maxDistance = 9.0;
+    controls.maxPolarAngle = Math.PI * 0.495;
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 0.85;
+
+    controls.addEventListener('start', () => {
+      if (controls.autoRotate) {
+        controls.autoRotate = false;
+        document.getElementById('btn-orbit').classList.remove('active');
+      }
+      camTween = null;
+    });
+
+    // -----------------------------------------------------------------------
+    // 2. LIGHTING RIG
+    // -----------------------------------------------------------------------
+    const hemiLight = new THREE.HemisphereLight(0xeef5ff, 0x8899ad, 0.68);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight(0xfff9f0, 2.35);
+    keyLight.position.set(4.5, 7.2, 4.2);
+    keyLight.castShadow = true;
+    // HD shadows: 4096 map aimed at the walker only (the treadmill keeps the model in place), ~0.7 mm per texel
+    // instead of the earlier 2048 map over 5.2 m (~2.5 mm per texel)
+    const shadowRes = Math.min(4096, renderer.capabilities.maxTextureSize);
+    keyLight.shadow.mapSize.set(shadowRes, shadowRes);
+    keyLight.shadow.camera.near = 1.0;
+    keyLight.shadow.camera.far = 20.0;
+    const d = 1.4;
+    keyLight.shadow.camera.left = -d;
+    keyLight.shadow.camera.right = d;
+    keyLight.shadow.camera.top = d;
+    keyLight.shadow.camera.bottom = -d;
+    keyLight.shadow.bias = -0.00025;
+    keyLight.shadow.normalBias = 0.006;
+    keyLight.target.position.set(0.0, 0.9, 0.0);
+    scene.add(keyLight.target);
+    scene.add(keyLight);
+
+    const fillLight = new THREE.DirectionalLight(0xcbe0ff, 0.72);
+    fillLight.position.set(-4.0, 3.8, -3.5);
+    scene.add(fillLight);
+
+    const rimLight = new THREE.DirectionalLight(0xffffff, 1.05);
+    rimLight.position.set(-3.5, 4.6, 3.2);
+    scene.add(rimLight);
+
+    // -----------------------------------------------------------------------
+    // 3. SKY DOME + SCROLLING GAIT RUNWAY + ARCHITECTURAL LAB BACKDROP
+    // -----------------------------------------------------------------------
+    const skyUniforms = {
+      topColor:    { value: new THREE.Color(0xbcd6f0) },
+      midColor:    { value: new THREE.Color(0xe2ebf5) },
+      bottomColor: { value: new THREE.Color(0xd2dce8) },
+    };
+    const skyMat = new THREE.ShaderMaterial({
+      uniforms: skyUniforms,
+      side: THREE.BackSide,
+      depthWrite: false,
+      vertexShader: `
+        varying vec3 vWorldPos;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 topColor;
+        uniform vec3 midColor;
+        uniform vec3 bottomColor;
+        varying vec3 vWorldPos;
+        void main() {
+          float h = normalize(vWorldPos).y;
+          vec3 col = mix(bottomColor, midColor, smoothstep(-0.15, 0.08, h));
+          col = mix(col, topColor, smoothstep(0.08, 0.65, h));
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    });
+    const skyDome = new THREE.Mesh(new THREE.SphereGeometry(42, 32, 24), skyMat);
+    scene.add(skyDome);
+
+    function makeRunwayTexture(theme) {
+      const c = document.createElement('canvas');
+      c.width = 1024; c.height = 1024;
+      const g = c.getContext('2d');
+
+      if (theme === 'lab') {
+        g.fillStyle = '#d8e0ea';
+        g.fillRect(0, 0, 1024, 1024);
+        for (let i = 0; i < 4500; i++) {
+          const x = Math.random() * 1024, y = Math.random() * 1024;
+          g.fillStyle = Math.random() > 0.5 ? 'rgba(100,116,139,0.08)' : 'rgba(255,255,255,0.14)';
+          g.fillRect(x, y, 2, 2);
+        }
+        g.fillStyle = '#cfd8e4';
+        g.fillRect(0, 128, 1024, 768);
+        g.fillStyle = '#00378B';
+        g.fillRect(0, 96, 1024, 22);
+        g.fillRect(0, 906, 1024, 22);
+        g.fillStyle = '#EB690B';
+        g.fillRect(0, 122, 1024, 7);
+        g.fillRect(0, 895, 1024, 7);
+        g.strokeStyle = 'rgba(0, 55, 139, 0.20)';
+        g.lineWidth = 3;
+        for (let i = 0; i < 4; i++) {
+          const x = i * 256;
+          g.beginPath(); g.moveTo(x, 129); g.lineTo(x, 895); g.stroke();
+        }
+        g.strokeStyle = 'rgba(0, 55, 139, 0.34)';
+        g.lineWidth = 2;
+        for (let i = 0; i < 20; i++) {
+          const x = i * 51.2;
+          g.beginPath(); g.moveTo(x, 129); g.lineTo(x, 148); g.stroke();
+          g.beginPath(); g.moveTo(x, 876); g.lineTo(x, 895); g.stroke();
+        }
+        g.strokeStyle = 'rgba(235, 105, 11, 0.28)';
+        g.lineWidth = 3;
+        g.setLineDash([20, 16]);
+        g.beginPath(); g.moveTo(0, 512); g.lineTo(1024, 512); g.stroke();
+        g.setLineDash([]);
+      } else if (theme === 'showroom') {
+        g.fillStyle = '#121822';
+        g.fillRect(0, 0, 1024, 1024);
+        g.fillStyle = '#161e2b';
+        g.fillRect(0, 110, 1024, 804);
+        g.fillStyle = '#1d5ec4';
+        g.fillRect(0, 102, 1024, 10);
+        g.fillRect(0, 912, 1024, 10);
+        g.fillStyle = '#d96b1f';
+        g.fillRect(0, 116, 1024, 4);
+        g.fillRect(0, 904, 1024, 4);
+        g.strokeStyle = 'rgba(148, 163, 184, 0.18)';
+        g.lineWidth = 2;
+        for (let i = 0; i < 4; i++) {
+          const x = i * 256;
+          g.beginPath(); g.moveTo(x, 120); g.lineTo(x, 904); g.stroke();
+        }
+      } else if (theme === 'plaza') {
+        g.fillStyle = '#e7decb';
+        g.fillRect(0, 0, 1024, 1024);
+        for (let i = 0; i < 6000; i++) {
+          const x = Math.random() * 1024, y = Math.random() * 1024;
+          g.fillStyle = Math.random() > 0.5 ? 'rgba(140,120,90,0.07)' : 'rgba(255,250,240,0.12)';
+          g.fillRect(x, y, 3, 2);
+        }
+        g.strokeStyle = 'rgba(130, 114, 92, 0.28)';
+        g.lineWidth = 3;
+        for (let r = 0; r < 4; r++) {
+          const y = r * 256;
+          g.beginPath(); g.moveTo(0, y); g.lineTo(1024, y); g.stroke();
+          const off = (r % 2) * 256;
+          for (let c2 = 0; c2 < 2; c2++) {
+            const x = (c2 * 512 + off) % 1024;
+            g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 256); g.stroke();
+          }
+        }
+        g.fillStyle = 'rgba(0, 55, 139, 0.72)';
+        g.fillRect(0, 72, 1024, 18);
+        g.fillRect(0, 934, 1024, 18);
+        g.fillStyle = 'rgba(235, 105, 11, 0.75)';
+        g.fillRect(0, 94, 1024, 6);
+        g.fillRect(0, 924, 1024, 6);
+      } else {
+        g.fillStyle = '#f2f4f7';
+        g.fillRect(0, 0, 1024, 1024);
+        g.strokeStyle = 'rgba(100, 116, 139, 0.16)';
+        g.lineWidth = 2;
+        for (let i = 0; i < 4; i++) {
+          const x = i * 256;
+          g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 1024); g.stroke();
+          g.beginPath(); g.moveTo(0, x); g.lineTo(1024, x); g.stroke();
+        }
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      tex.repeat.set(16, 1);
+      return tex;
+    }
+
+    function makeFloorSurroundTexture(theme) {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const g = c.getContext('2d');
+      const bg = theme === 'showroom' ? '#0e131c'
+               : theme === 'plaza'    ? '#dfd4bf'
+               : theme === 'studio'   ? '#f2f4f7'
+               : '#d9e1ea';
+      const ln = theme === 'showroom' ? 'rgba(148,163,184,0.07)'
+               : theme === 'plaza'    ? 'rgba(120,104,82,0.16)'
+               : 'rgba(100,116,139,0.12)';
+      g.fillStyle = bg; g.fillRect(0, 0, 512, 512);
+      g.strokeStyle = ln; g.lineWidth = 2;
+      g.strokeRect(0, 0, 512, 512);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(28, 28);
+      return tex;
+    }
+
+    const RUNWAY_LEN = 32.0;
+    const RUNWAY_TILE_M = 2.0;
+
+    const groundMat = new THREE.MeshStandardMaterial({ roughness: 0.64, metalness: 0.04 });
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(38, 64), groundMat);
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -0.002;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    const runwayMat = new THREE.MeshStandardMaterial({ roughness: 0.50, metalness: 0.05 });
+    const runway = new THREE.Mesh(new THREE.PlaneGeometry(RUNWAY_LEN, 2.2), runwayMat);
+    runway.rotation.x = -Math.PI / 2;
+    runway.position.y = 0.000;
+    runway.receiveShadow = true;
+    scene.add(runway);
+
+    // Architectural UA Biomechatronics Lab
+    const labGroup = new THREE.Group();
+    scene.add(labGroup);
+
+    const colMat   = new THREE.MeshStandardMaterial({ color: 0xe6ecf3, roughness: 0.55, metalness: 0.05 });
+    const oakMat   = new THREE.MeshStandardMaterial({ color: 0xc29361, roughness: 0.65, metalness: 0.02 });
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0xbdd8f2, roughness: 0.12, metalness: 0.15, transparent: true, opacity: 0.28 });
+    const trussMat = new THREE.MeshStandardMaterial({ color: 0x3a4759, roughness: 0.38, metalness: 0.72 });
+    const lightBarMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xf4f8ff, emissiveIntensity: 1.5, roughness: 0.2 });
+
+    const wallBase = new THREE.Mesh(new THREE.BoxGeometry(28, 4.6, 0.25), colMat);
+    wallBase.position.set(0, 2.3, -6.8);
+    labGroup.add(wallBase);
+
+    const slatGeo = new THREE.BoxGeometry(0.11, 3.6, 0.08);
+    for (let x = -7.5; x <= 7.5; x += 0.24) {
+      const slat = new THREE.Mesh(slatGeo, oakMat);
+      slat.position.set(x, 2.0, -6.62);
+      labGroup.add(slat);
+    }
+
+    const movingProps = [];
+    const pillarGeo = new THREE.BoxGeometry(0.28, 4.8, 0.28);
+    const glassGeo  = new THREE.BoxGeometry(3.5, 3.8, 0.05);
+    const lbarGeo   = new THREE.BoxGeometry(2.2, 0.06, 0.22);
+    const PROP_SPACING = 4.0;
+    const PROP_COUNT = 7;
+
+    for (let i = 0; i < PROP_COUNT; i++) {
+      const bay = new THREE.Group();
+      bay.position.x = (i - 3) * PROP_SPACING;
+      const p1 = new THREE.Mesh(pillarGeo, colMat); p1.position.set(0, 2.4, -5.4); bay.add(p1);
+      const gl = new THREE.Mesh(glassGeo, glassMat); gl.position.set(2.0, 2.1, -5.4); bay.add(gl);
+      const p2 = new THREE.Mesh(pillarGeo, colMat); p2.position.set(0, 2.4, +6.4); bay.add(p2);
+      const lb = new THREE.Mesh(lbarGeo, lightBarMat); lb.position.set(0, 4.35, 0); bay.add(lb);
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, 11.8), trussMat);
+      beam.position.set(0, 4.48, 0.5); bay.add(beam);
+      labGroup.add(bay);
+      movingProps.push(bay);
+    }
+
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(28, 0.10, 0.08), trussMat);
+    rail.position.set(0, 4.22, 0);
+    labGroup.add(rail);
+
+    // Showroom overhead softbox ring
+    const showroomGroup = new THREE.Group();
+    const ringGlow = new THREE.Mesh(
+      new THREE.TorusGeometry(2.6, 0.03, 16, 64),
+      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, emissive: 0x94a3b8, emissiveIntensity: 1.4 })
+    );
+    ringGlow.rotation.x = Math.PI / 2;
+    ringGlow.position.y = 3.85;
+    showroomGroup.add(ringGlow);
+    showroomGroup.visible = false;
+    scene.add(showroomGroup);
+
+    // Campus plaza planters
+    const plazaGroup = new THREE.Group();
+    const plazaMovers = [];
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0xd9cbb4, roughness: 0.78 });
+    const leafMat  = new THREE.MeshStandardMaterial({ color: 0x4b7744, roughness: 0.72 });
+    for (let i = 0; i < PROP_COUNT; i++) {
+      const bay = new THREE.Group();
+      bay.position.x = (i - 3) * PROP_SPACING;
+      for (const sideZ of [-4.6, 4.6]) {
+        const planter = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.55, 0.9), stoneMat);
+        planter.position.set(0, 0.275, sideZ);
+        planter.castShadow = true; planter.receiveShadow = true;
+        bay.add(planter);
+        const shrub = new THREE.Mesh(new THREE.DodecahedronGeometry(0.55, 1), leafMat);
+        shrub.scale.set(1.1, 0.85, 0.95);
+        shrub.position.set(0, 0.82, sideZ);
+        shrub.castShadow = true;
+        bay.add(shrub);
+      }
+      plazaGroup.add(bay);
+      plazaMovers.push(bay);
+    }
+    plazaGroup.visible = false;
+    scene.add(plazaGroup);
+
+    const texCache = {};
+    let currentBg = 'lab';
+
+    function applyBackground(theme) {
+      currentBg = theme;
+      document.body.classList.toggle('theme-dark', theme === 'showroom');
+
+      if (!texCache[theme]) {
+        texCache[theme] = {
+          runway: makeRunwayTexture(theme),
+          ground: makeFloorSurroundTexture(theme),
+        };
+      }
+      runwayMat.map = texCache[theme].runway;
+      runwayMat.needsUpdate = true;
+      groundMat.map = texCache[theme].ground;
+      groundMat.needsUpdate = true;
+
+      if (sound) sound.setEnvironment(theme);
+      contactOpacity = theme === 'showroom' ? 0.8 : 0.55;
+      if (contact) contact.setOpacity(contactOpacity);
+
+      labGroup.visible      = (theme === 'lab');
+      showroomGroup.visible = (theme === 'showroom');
+      plazaGroup.visible    = (theme === 'plaza');
+
+      if (theme === 'lab') {
+        skyUniforms.topColor.value.setHex(0xbcd6f0);
+        skyUniforms.midColor.value.setHex(0xe2ebf5);
+        skyUniforms.bottomColor.value.setHex(0xd2dce8);
+        scene.fog = new THREE.Fog(0xdce5f0, 12, 34);
+        renderer.toneMappingExposure = 1.00;
+        hemiLight.color.setHex(0xeef5ff); hemiLight.groundColor.setHex(0x8899ad); hemiLight.intensity = 0.68;
+        keyLight.color.setHex(0xfff9f0); keyLight.intensity = 2.35; keyLight.position.set(4.5, 7.2, 4.2);
+        fillLight.intensity = 0.72; rimLight.intensity = 1.05;
+        runwayMat.roughness = 0.50; groundMat.roughness = 0.64;
+      } else if (theme === 'showroom') {
+        skyUniforms.topColor.value.setHex(0x0b0f17);
+        skyUniforms.midColor.value.setHex(0x141c28);
+        skyUniforms.bottomColor.value.setHex(0x0d121b);
+        scene.fog = new THREE.Fog(0x101620, 8, 26);
+        renderer.toneMappingExposure = 1.12;
+        hemiLight.color.setHex(0x8ab0e6); hemiLight.groundColor.setHex(0x182235); hemiLight.intensity = 0.55;
+        keyLight.color.setHex(0xf8fbff); keyLight.intensity = 2.55; keyLight.position.set(3.8, 6.5, 3.8);
+        fillLight.intensity = 0.65; rimLight.intensity = 1.80;
+        runwayMat.roughness = 0.28; groundMat.roughness = 0.34;
+      } else if (theme === 'plaza') {
+        skyUniforms.topColor.value.setHex(0x4c93e0);
+        skyUniforms.midColor.value.setHex(0xbcdbf7);
+        skyUniforms.bottomColor.value.setHex(0xf5e8d3);
+        scene.fog = new THREE.Fog(0xece4d7, 14, 38);
+        renderer.toneMappingExposure = 1.04;
+        hemiLight.color.setHex(0xdbeeff); hemiLight.groundColor.setHex(0xc4b195); hemiLight.intensity = 0.90;
+        keyLight.color.setHex(0xfff1d6); keyLight.intensity = 2.45; keyLight.position.set(6.0, 7.8, 3.6);
+        fillLight.intensity = 0.72; rimLight.intensity = 0.80;
+        runwayMat.roughness = 0.66; groundMat.roughness = 0.74;
+      } else {
+        skyUniforms.topColor.value.setHex(0xf0f2f6);
+        skyUniforms.midColor.value.setHex(0xf5f7fa);
+        skyUniforms.bottomColor.value.setHex(0xf2f4f7);
+        scene.fog = new THREE.Fog(0xf2f4f7, 10, 28);
+        renderer.toneMappingExposure = 0.98;
+        hemiLight.color.setHex(0xffffff); hemiLight.groundColor.setHex(0xd4dbe4); hemiLight.intensity = 0.82;
+        keyLight.color.setHex(0xfffcf7); keyLight.intensity = 2.15; keyLight.position.set(4.2, 7.0, 4.4);
+        fillLight.intensity = 0.80; rimLight.intensity = 0.85;
+        runwayMat.roughness = 0.58; groundMat.roughness = 0.68;
+      }
+
+      // Detail mode: less flat fill, a little more key, so form and contact read like a photo instead of a flat render
+      if (realOn) {
+        hemiLight.intensity *= 0.55;
+        fillLight.intensity *= 0.8;
+        keyLight.intensity *= 1.12;
+        scene.environmentIntensity = 0.75;
+      } else {
+        scene.environmentIntensity = 1.0;
+      }
+      scene.environment = envTex;
+      scene.environmentRotation.set(0, 0, 0);
+      applyEnvironmentLook(theme);
+    }
+
+    // ---- 3b. BIOMECHANICS LAB (Lab) + PHOTO LIGHTING (Dark / Campus / White) ------------------------------------
+    // The HDRIs only light and reflect in the model here; they are not shown, so nothing in the background warps.
+    // Each photo is scaled to the mean radiance of the RoomEnvironment it replaces (0.983, measured with a float cube
+    // capture), so every backdrop keeps the brightness it was tuned for and only the reflections become real.
+    const ROOM_ENV_MEAN = 0.983;
+    const PHOTO_LIGHT = {
+      showroom: { file: './env/dancing_hall_2k.hdr' },
+      plaza:    { file: './env/round_platform_2k.hdr' },
+      studio:   { file: './env/cyclorama_hard_light_2k.hdr' },
+    };
+    const hdrLoader = new RGBELoader();
+    const photoCache = {};
+    function hdrMean(tex) {
+      const { data, width: W, height: Hh } = tex.image;
+      const get = data instanceof Uint16Array ? THREE.DataUtils.fromHalfFloat : (x) => x;
+      let sum = 0, wsum = 0;
+      for (let y = 0; y < Hh; y += 4) {
+        const w = Math.cos((0.5 - (y + 0.5) / Hh) * Math.PI);
+        for (let x = 0; x < W; x += 4) { const i = (y * W + x) * 4; sum += w * (0.2126 * get(data[i]) + 0.7152 * get(data[i + 1]) + 0.0722 * get(data[i + 2])); wsum += w; }
+      }
+      return sum / wsum;
+    }
+    function loadPhotoLight(theme) {
+      if (!photoCache[theme]) {
+        const cfg = PHOTO_LIGHT[theme];
+        photoCache[theme] = hdrLoader.loadAsync(cfg.file + '?v=1').then((tex) => {
+          tex.mapping = THREE.EquirectangularReflectionMapping;
+          const k = ROOM_ENV_MEAN / hdrMean(tex);
+          const env = pmrem.fromEquirectangular(tex).texture;
+          tex.dispose();
+          return { env, k };
+        }).catch((e) => { console.warn('HDRI load failed:', cfg.file, e); delete photoCache[theme]; return null; });
+      }
+      return photoCache[theme];
+    }
+
+    // Flush split-belt treadmill (as in gait labs): two belts scroll at walking speed, aluminium trim around them
+    function makeBeltTexture() {
+      const c = document.createElement('canvas'); c.width = 1024; c.height = 128;
+      const g = c.getContext('2d');
+      g.fillStyle = '#2b2f34'; g.fillRect(0, 0, 1024, 128);
+      for (let x = 0; x < 1024; x += 6) { g.fillStyle = (x / 6) % 2 ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.08)'; g.fillRect(x, 0, 3, 128); }
+      for (let i = 0; i < 9000; i++) { g.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.12)'; g.fillRect(Math.random() * 1024, Math.random() * 128, 1.5, 1.5); }
+      g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(500, 0, 5, 128);       // belt splice, makes the motion readable
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      return t;
+    }
+    const BELT_LEN = 2.4, BELT_W = 0.44, BELT_REPEAT = 2;
+    const beltTex = makeBeltTexture(); beltTex.repeat.set(BELT_REPEAT, 1);
+    const treadmill = new THREE.Group();
+    {
+      const beltMat = new THREE.MeshStandardMaterial({ map: beltTex, roughness: 0.82, metalness: 0.0 });
+      for (const z of [-0.235, 0.235]) {
+        const belt = new THREE.Mesh(new THREE.PlaneGeometry(BELT_LEN, BELT_W).rotateX(-Math.PI / 2), beltMat);
+        belt.position.set(0, 0.0008, z); belt.receiveShadow = true; treadmill.add(belt);
+      }
+      const gap = new THREE.Mesh(new THREE.PlaneGeometry(BELT_LEN, 0.03).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x0c0d0f, roughness: 0.9 }));
+      gap.position.y = 0.0005; gap.receiveShadow = true; treadmill.add(gap);
+      const trimMat = new THREE.MeshPhysicalMaterial({ color: 0xc4c9cf, metalness: 1.0, roughness: 0.32 });
+      const W = 2 * 0.235 + BELT_W, T = 0.05, Hh = 0.006;
+      for (const z of [-(W / 2 + T / 2), W / 2 + T / 2]) {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(BELT_LEN + 2 * T, Hh, T), trimMat); m.position.set(0, Hh / 2 - 0.002, z); m.receiveShadow = true; m.castShadow = true; treadmill.add(m);
+      }
+      for (const x of [-(BELT_LEN / 2 + T / 2), BELT_LEN / 2 + T / 2]) {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(T, Hh, W), trimMat); m.position.set(x, Hh / 2 - 0.002, 0); m.receiveShadow = true; m.castShadow = true; treadmill.add(m);
+      }
+    }
+    treadmill.visible = false;
+    scene.add(treadmill);
+    const bioLab = createBiomechLab(renderer, pmrem);
+    scene.add(bioLab.group);
+    const labEnv = bioLab.captureEnv();
+    bioLab.group.visible = false;
+
+    function applyEnvironmentLook(theme) {
+      const isLab = theme === 'lab';
+      bioLab.group.visible = isLab; treadmill.visible = isLab;
+      skyDome.visible = !isLab; ground.visible = !isLab; runway.visible = !isLab;
+      labGroup.visible = false;                      // the old drawn lab backdrop is replaced by the 3D lab
+      controls.maxDistance = isLab ? 6.5 : 9.0;      // stay inside the room (walls are see-through from outside)
+      if (isLab) {
+        scene.fog = null;
+        scene.environment = labEnv;
+        scene.environmentIntensity = 0.9;
+        renderer.toneMappingExposure = 1.0;
+        hemiLight.color.setHex(0xffffff); hemiLight.groundColor.setHex(0x9aa0a8); hemiLight.intensity = 0.25;
+        keyLight.color.setHex(0xfffaf2); keyLight.intensity = 1.9; keyLight.position.set(1.4, 7.5, 1.0);   // ceiling panels: steep
+        fillLight.position.set(-6.0, 2.6, 0.5); fillLight.intensity = 0.3;                                   // frosted windows
+        rimLight.intensity = 0.35;
+        if (contact) contact.setOpacity(0.6);
+      } else {
+        fillLight.position.set(-4.0, 3.8, -3.5);
+        const base = scene.environmentIntensity;      // as tuned by applyBackground for this backdrop
+        if (PHOTO_LIGHT[theme] && realOn) loadPhotoLight(theme).then((p) => {
+          if (!p || currentBg !== theme || !realOn) return;
+          scene.environment = p.env;
+          scene.environmentIntensity = base * p.k;
+        });
+      }
+    }
+
+    applyBackground('lab');
+
+    // -----------------------------------------------------------------------
+    // 4. LOAD MULTI-CLIP ANIMATED GLB + MOTIONS METADATA + SCENE PROPS
+    // -----------------------------------------------------------------------
+    let motionsMeta = { fps: 30, coverMeshName: 'EXO_pelvis_back_petg_cover', clips: {} };
+    let mujocoSummary = null;
+    try {
+      const resp = await fetch('./motions_meta.json?v=2');
+      if (resp.ok) motionsMeta = await resp.json();
+    } catch (e) { console.warn('motions_meta.json fallback:', e); }
+    try {
+      const mresp = await fetch('./mujoco_summary.json?v=1');
+      if (mresp.ok) mujocoSummary = await mresp.json();
+    } catch (_) {}
+
+    // Convert 10-col Exo6DOF telemetry [yawR, hipR, kneeR, ankR, sprR, yawL, hipL, kneeL, ankL, sprL]
+    // to 8-col legacy array [hipL, kneeL, ankL, sprL, hipR, kneeR, ankR, sprR] for bioLab / sound.js
+    function toLegacyTel(rows) {
+      return (rows || []).map((r) => [r[6], r[7], r[8], r[9], r[1], r[2], r[3], r[4]]);
+    }
+    const walkClipMeta = motionsMeta.clips?.Walk || { duration: 3.0, beltSpeed: 0.5683, stride_length_m: 1.705, telemetry: [] };
+    const walkMeta = {
+      stride_length_m: walkClipMeta.stride_length_m || 1.705,
+      cycle_duration_s: walkClipMeta.duration || 3.0,
+      walk_speed_mps: walkClipMeta.beltSpeed || 0.5683,
+      telemetry: toLegacyTel(walkClipMeta.telemetry),
+    };
+    bioLab.setTelemetry(walkMeta.telemetry);
+
+    // Clinical props synchronized to exact Blender animation coordinates (motions_meta.json)
+    const propStairs = new THREE.Group();
+    const propChair = new THREE.Group();
+    const propTurnRing = new THREE.Group();
+    {
+      const sg = motionsMeta.clips?.Stairs?.stairGeometry || { numSteps: 3, riserM: 0.18, treadM: 0.285, firstRiserXM: 0.175, topLandingLenM: 0.65, widthM: 1.1 };
+      const stairMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.72, metalness: 0.08 });
+      const nosingMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5 });
+      const railMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.35, metalness: 0.7 });
+      for (let i = 0; i < sg.numSteps; i++) {
+        const len = (i === sg.numSteps - 1) ? sg.topLandingLenM : sg.treadM;
+        const h = (i + 1) * sg.riserM;
+        const x0 = sg.firstRiserXM + i * sg.treadM;
+        const step = new THREE.Mesh(new THREE.BoxGeometry(len, h, sg.widthM), stairMat);
+        step.position.set(x0 + len / 2, h / 2, 0);
+        step.castShadow = step.receiveShadow = true;
+        propStairs.add(step);
+        const nose = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.008, sg.widthM + 0.004), nosingMat);
+        nose.position.set(x0 + 0.0125, h + 0.004, 0);
+        propStairs.add(nose);
+      }
+      // Subtle side safety posts
+      for (const side of [-1, 1]) {
+        const z = side * (sg.widthM / 2 + 0.025);
+        const post1 = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.96, 12), railMat);
+        post1.position.set(sg.firstRiserXM + 0.05, 0.48, z);
+        const post2 = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.96 + sg.numSteps * sg.riserM, 12), railMat);
+        post2.position.set(sg.firstRiserXM + sg.numSteps * sg.treadM + 0.2, (0.96 + sg.numSteps * sg.riserM) / 2, z);
+        propStairs.add(post1, post2);
+      }
+      propStairs.visible = false;
+      scene.add(propStairs);
+
+      const cg = motionsMeta.clips?.SitToStand?.chairGeometry || { seatHeightM: 0.45, seatCenterXM: -0.404, seatDepthM: 0.44, seatWidthM: 0.48, backrestXM: -0.624, backrestHeightM: 0.4 };
+      const seatMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.65 });
+      const legMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.32, metalness: 0.78 });
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(cg.seatDepthM, 0.042, cg.seatWidthM), seatMat);
+      seat.position.set(cg.seatCenterXM, cg.seatHeightM - 0.021, 0);
+      seat.castShadow = seat.receiveShadow = true;
+      propChair.add(seat);
+      const back = new THREE.Mesh(new THREE.BoxGeometry(0.036, cg.backrestHeightM, cg.seatWidthM), seatMat);
+      back.position.set(cg.backrestXM, cg.seatHeightM + cg.backrestHeightM / 2 - 0.02, 0);
+      back.castShadow = back.receiveShadow = true;
+      propChair.add(back);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, cg.seatHeightM - 0.03, 12), legMat);
+        leg.position.set(cg.seatCenterXM + sx * (cg.seatDepthM / 2 - 0.035), (cg.seatHeightM - 0.03) / 2, sz * (cg.seatWidthM / 2 - 0.035));
+        leg.castShadow = true;
+        propChair.add(leg);
+      }
+      propChair.visible = false;
+      scene.add(propChair);
+
+      // Subtle 0.90 m tight-space turning-circle floor indicator for HipYawTurn
+      const ringGeo = new THREE.RingGeometry(0.442, 0.454, 64);
+      ringGeo.rotateX(-Math.PI / 2);
+      const ringMesh = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0x00378B, transparent: true, opacity: 0.42, side: THREE.DoubleSide }));
+      ringMesh.position.y = 0.004;
+      propTurnRing.add(ringMesh);
+      propTurnRing.visible = false;
+      scene.add(propTurnRing);
+    }
+
+    let mixer = null;
+    let activeMotionName = 'Walk';
+    const actions = new Map();
+    let activeAction = null;
+    let springTrackObj = null;
+
+    // CAD Technical Line mode + Cover X-Ray state
+    let cadLineOn = false;
+    let coverState = 0; // 0 = solid, 1 = translucent x-ray, 2 = hidden
+    const exoMeshes = [];
+    const wearerMeshes = [];
+    let coverMesh = null;
+    const matCadOcclusion = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      polygonOffset: true,
+      polygonOffsetFactor: 1.5,
+      polygonOffsetUnits: 1.5,
+    });
+    const matCadEdge = new THREE.LineBasicMaterial({ color: 0x0f172a });
+    const matCoverXray = new THREE.MeshPhysicalMaterial({
+      color: 0xdbeafe, transparent: true, opacity: 0.20, roughness: 0.2, depthWrite: false,
+    });
+
+    function buildCadLinesOnce() {
+      for (const m of exoMeshes) {
+        if (m.userData._cadEdge) continue;
+        const eg = new THREE.EdgesGeometry(m.geometry, 24);
+        const ls = new THREE.LineSegments(eg, matCadEdge);
+        ls.visible = false;
+        ls.renderOrder = 2;
+        m.add(ls);
+        m.userData._cadEdge = ls;
+      }
+    }
+
+    function applyCoverState() {
+      if (!coverMesh) return;
+      const btn = document.getElementById('btn-cover');
+      if (coverState === 0) {
+        coverMesh.visible = true;
+        if (!cadLineOn && coverMesh.userData._origMat) coverMesh.material = coverMesh.userData._origMat;
+        if (btn) { btn.classList.remove('active'); btn.textContent = 'Cover'; }
+      } else if (coverState === 1) {
+        coverMesh.visible = true;
+        if (!cadLineOn) coverMesh.material = matCoverXray;
+        if (btn) { btn.classList.add('active'); btn.textContent = 'Cover: X-Ray'; }
+      } else {
+        coverMesh.visible = false;
+        if (btn) { btn.classList.add('active'); btn.textContent = 'Cover: Off'; }
+      }
+    }
+
+    function setCadLineMode(on) {
+      cadLineOn = !!on;
+      const btn = document.getElementById('btn-cadline');
+      if (btn) btn.classList.toggle('active', cadLineOn);
+      if (!exoModel) return;
+      if (cadLineOn) buildCadLinesOnce();
+      for (const m of exoMeshes) {
+        if (cadLineOn) {
+          if (!m.userData._savedPreCadMat) m.userData._savedPreCadMat = m.material;
+          m.material = matCadOcclusion;
+          if (m.userData._cadEdge) m.userData._cadEdge.visible = true;
+        } else {
+          if (m.userData._savedPreCadMat) { m.material = m.userData._savedPreCadMat; m.userData._savedPreCadMat = null; }
+          if (m.userData._cadEdge) m.userData._cadEdge.visible = false;
+        }
+      }
+      // Hide human wearer & forearm crutches in pure CAD Line mode so engineering structure & cables are crystal clear
+      for (const wm of wearerMeshes) wm.visible = !cadLineOn;
+      if (crutches) crutches.setVisible(!cadLineOn);
+      if (realism) realism.setEnabled(realOn && !cadLineOn);
+      if (contact) contact.setEnabled(realOn && !cadLineOn);
+      if (cadLineOn) applyBackground('studio');
+      else applyBackground(currentBg);
+      applyCoverState();
+    }
+
+    function setMotion(name) {
+      if (!actions.has(name)) return;
+      const prev = activeAction;
+      const next = actions.get(name);
+      activeMotionName = name;
+      activeAction = next;
+      if (prev && prev !== next) {
+        next.reset().setEffectiveTimeScale(1).setEffectiveWeight(1).play();
+        prev.crossFadeTo(next, 0.35, false);
+      } else {
+        next.reset().play();
+      }
+      const cm = motionsMeta.clips?.[name] || {};
+      propStairs.visible = !!cm.showStairs;
+      propChair.visible = !!cm.showChair;
+      propTurnRing.visible = (name === 'HipYawTurn');
+      document.querySelectorAll('.mot-btn').forEach((b) => b.classList.toggle('active', b.dataset.mot === name));
+      const modeLbl = document.getElementById('tel-mode');
+      if (modeLbl) modeLbl.textContent = name === 'HipYawTurn' ? 'Hip Turn' : name === 'SitToStand' ? 'Sit-Stand' : name;
+      if (cm.telemetry && cm.telemetry.length > 2) {
+        bioLab.setTelemetry(toLegacyTel(cm.telemetry));
+        if (sound) sound.prepare(cm.telemetry, cm.duration || 3.0);
+      }
+    }
+
+    const loaderBar = document.getElementById('loader-bar');
+    const loaderSub = document.getElementById('loader-sub');
+
+    const gltfLoader = new GLTFLoader();
+    gltfLoader.load(
+      './Exo6DOF_RevJ_Motions.glb?v=2',
+      (gltf) => {
+       try {
+        const model = gltf.scene;
+        const coverName = motionsMeta.coverMeshName || 'EXO_pelvis_back_petg_cover';
+        model.traverse((obj) => {
+          if (obj.isMesh) {
+            obj.castShadow = true;
+            obj.receiveShadow = true;
+            obj.frustumCulled = false;
+            if (obj.name.startsWith('EXO_') || obj.name.startsWith('Spring_')) {
+              exoMeshes.push(obj);
+              if (obj.name === coverName || obj.name.includes('petg_cover')) {
+                coverMesh = obj;
+                coverMesh.userData._origMat = obj.material;
+              }
+            } else {
+              wearerMeshes.push(obj);
+            }
+            if (obj.material) {
+              const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+              for (const m of mats) {
+                for (const key of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap']) {
+                  if (m[key]) { m[key].anisotropy = renderer.capabilities.getMaxAnisotropy(); m[key].needsUpdate = true; }
+                }
+                if (m.name && m.name.includes('Decal_FlatWhite')) {
+                  m.emissive = new THREE.Color(0xffffff);
+                  m.emissiveIntensity = 0.26;
+                }
+              }
+            }
+          }
+          if (obj.name === 'RIG_SpringTop_R') springTrackObj = obj;
+        });
+
+        scene.add(model);
+        exoModel = model;
+        crutches = createCrutches(scene, model);
+
+        realism = applyRealism(model, renderer);
+        contact = createContactShadow(renderer, scene, model);
+        contact.setOpacity(contactOpacity);
+        realism.setEnabled(realOn);
+        contact.setEnabled(realOn);
+        if (coverMesh) coverMesh.userData._origMat = coverMesh.material;
+
+        if (gltf.animations && gltf.animations.length > 0) {
+          mixer = new THREE.AnimationMixer(model);
+          for (const clip of gltf.animations) {
+            const act = mixer.clipAction(clip);
+            act.setLoop(THREE.LoopRepeat, Infinity);
+            actions.set(clip.name, act);
+          }
+          const initial = actions.has('Walk') ? 'Walk' : gltf.animations[0].name;
+          setMotion(initial);
+          if (sound && !sound.gait && actions.has('Walk')) sound.setGait(measureGait(model, mixer, actions.get('Walk')));
+        }
+        setTimeout(() => Object.keys(PHOTO_LIGHT).forEach((k) => loadPhotoLight(k)), 1500);
+
+        loaderBar.style.width = '100%';
+        setTimeout(() => document.getElementById('loader').classList.add('hidden'), 180);
+        if (menuUI) menuUI.setReady();
+       } catch (loadErr) {
+        console.error('GLB init error:', loadErr);
+        loaderSub.textContent = 'INIT ERR: ' + (loadErr && loadErr.message ? loadErr.message : String(loadErr));
+       }
+      },
+      (xhr) => {
+        if (xhr.total > 0) {
+          const pct = Math.min(98, Math.round((xhr.loaded / xhr.total) * 100));
+          loaderBar.style.width = `${pct}%`;
+          loaderSub.textContent = `LOADING ${pct}%`;
+          if (menuUI) menuUI.setProgress(pct);
+        }
+      },
+      (err) => {
+        console.error(err);
+        loaderSub.textContent = 'RUN VIA LOCAL HTTP SERVER (open_viewer.bat)';
+        document.documentElement.classList.remove('intro');
+        if (menuUI) menuUI.setFailed();
+      }
+    );
+
+    // -----------------------------------------------------------------------
+    // 5. CAMERA PRESETS & CONTROLS
+    // -----------------------------------------------------------------------
+    const CAM_PRESETS = {
+      hero:     { pos: [ 3.05, 1.48,  2.75], tgt: [0.00, 0.84,  0.00], auto: true },
+      portrait: { pos: [ 1.18, 1.50,  0.34], tgt: [0.02, 1.41,  0.00], auto: false },
+      rear:     { pos: [-2.35, 1.45, -1.85], tgt: [-0.05, 0.96, 0.00], auto: false },
+      dorsal:   { pos: [-1.18, 1.24, -0.45], tgt: [-0.14, 1.15, 0.00], auto: false },
+      spring:   { pos: [-0.62, 0.29, -0.68], tgt: [-0.06, 0.18, -0.12], auto: false },
+      side:     { pos: [ 0.05, 1.08,  3.50], tgt: [0.00, 0.84,  0.00], auto: false },
+    };
+
+    let activePreset = 'hero';
+    let camTween = null;
+
+    function goToPreset(key) {
+      activePreset = key;
+      const p = CAM_PRESETS[key];
+      if (!p) return;
+      camTween = {
+        t: 0, dur: 0.70,
+        p0: camera.position.clone(),
+        p1: new THREE.Vector3(...p.pos),
+        t0: controls.target.clone(),
+        t1: new THREE.Vector3(...p.tgt),
+      };
+      controls.autoRotate = !!p.auto;
+      document.getElementById('btn-orbit').classList.toggle('active', controls.autoRotate);
+      document.querySelectorAll('.cam-btn').forEach(b => b.classList.toggle('active', b.dataset.cam === key));
+    }
+
+    let isPlaying = true;
+    let speedMult = 1.0;
+
+    const btnPlay  = document.getElementById('btn-play');
+    const icoPause = document.getElementById('ico-pause');
+    const icoPlay  = document.getElementById('ico-play');
+    const txtPlay  = document.getElementById('txt-play');
+
+    function syncPlayUI() {
+      icoPause.style.display = isPlaying ? 'block' : 'none';
+      icoPlay.style.display  = isPlaying ? 'none'  : 'block';
+      txtPlay.textContent    = isPlaying ? 'Pause' : 'Play';
+      btnPlay.classList.toggle('active', isPlaying);
+    }
+    syncPlayUI();
+
+    function togglePlay() {
+      isPlaying = !isPlaying;
+      syncPlayUI();
+    }
+    btnPlay.addEventListener('click', togglePlay);
+
+    document.querySelectorAll('.spd-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        speedMult = parseFloat(btn.dataset.spd);
+        document.querySelectorAll('.spd-btn').forEach(b => b.classList.toggle('active', b === btn));
+      });
+    });
+
+    const btnOrbit = document.getElementById('btn-orbit');
+    btnOrbit.addEventListener('click', () => {
+      controls.autoRotate = !controls.autoRotate;
+      btnOrbit.classList.toggle('active', controls.autoRotate);
+    });
+
+    document.querySelectorAll('.cam-btn').forEach(btn => {
+      btn.addEventListener('click', () => goToPreset(btn.dataset.cam));
+    });
+
+    document.querySelectorAll('.bg-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        applyBackground(btn.dataset.bg);
+        document.querySelectorAll('.bg-btn').forEach(b => b.classList.toggle('active', b === btn));
+      });
+    });
+
+    const hudBtn = document.getElementById('hud-toggle');
+    function toggleHud() {
+      const hidden = document.body.classList.toggle('hud-hidden');
+      hudBtn.textContent = hidden ? 'UI +' : 'UI';
+    }
+    hudBtn.addEventListener('click', toggleHud);
+
+    const partsUI = createPartsExplorer();
+    document.getElementById('btn-parts').addEventListener('click', () => partsUI.open());
+    document.getElementById('btn-elec').addEventListener('click', () => partsUI.open('electrical_revj'));
+    document.querySelectorAll('.mot-btn').forEach((btn) => {
+      btn.addEventListener('click', () => setMotion(btn.dataset.mot));
+    });
+    document.getElementById('btn-cadline').addEventListener('click', () => setCadLineMode(!cadLineOn));
+    document.getElementById('btn-cover').addEventListener('click', () => { coverState = (coverState + 1) % 3; applyCoverState(); });
+
+    window.addEventListener('keydown', (e) => {
+      if (partsUI.isOpen()) return;
+      if (menuUI && menuUI.inIntro()) return;
+      if (menuUI && menuUI.isOpen()) { if (e.key === 'm' || e.key === 'M') toggleSound(); return; }
+      if (e.key === 'Escape' && menuUI) { menuUI.openMenu(); return; }
+      if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+      if (e.key === 'h' || e.key === 'H') toggleHud();
+      if (e.key === 'm' || e.key === 'M') toggleSound();
+      if (e.key === 'l' || e.key === 'L') setCadLineMode(!cadLineOn);
+      if (e.key === 'c' || e.key === 'C') { coverState = (coverState + 1) % 3; applyCoverState(); }
+      if (e.key === 'p' || e.key === 'P') partsUI.open();
+      if (e.key === 'e' || e.key === 'E') partsUI.open('electrical_revj');
+      if (e.key === '1') setMotion('Walk');
+      if (e.key === '2') setMotion('HipYawTurn');
+      if (e.key === '3') setMotion('Stairs');
+      if (e.key === '4') setMotion('SitToStand');
+    });
+
+    const btnSound = document.getElementById('btn-sound');
+    function ensureSound() {
+      if (!sound) {
+        sound = createSound();
+        const cm = motionsMeta.clips?.[activeMotionName] || {};
+        if (cm.telemetry && cm.telemetry.length > 2) sound.prepare(cm.telemetry, cm.duration || 3.0);
+        else if (walkMeta.telemetry && walkMeta.telemetry.length > 2) sound.prepare(walkMeta.telemetry, walkMeta.cycle_duration_s);
+        if (exoModel && mixer && actions.has('Walk')) sound.setGait(measureGait(exoModel, mixer, actions.get('Walk')));
+        sound.setEnvironment(currentBg);
+      }
+      return sound;
+    }
+    async function toggleSound() {
+      ensureSound();
+      soundWanted = !sound.enabled;
+      btnSound.classList.toggle('active', soundWanted);
+      await sound.setEnabled(soundWanted);
+    }
+    btnSound.addEventListener('click', toggleSound);
+    btnSound.classList.toggle('active', soundWanted);
+    btnSound.title = 'Sound on/off: footsteps, actuators, ambience (M). On by default: starts at your first click or key press.';
+    // Sound on by default: the AudioContext is created inside the first user gesture (capture phase, so it runs before
+    // the Sound button's own click handler), which is when browsers allow audio to start.
+    const unlockAudio = () => {
+      if (menuUI && menuUI.inIntro()) return;          // lab sound starts when the opening sequence ends
+      if (soundWanted && !sound) { ensureSound(); sound.setEnabled(true); }
+      else if (sound && sound.ctx.state !== 'running') sound.ctx.resume().catch(() => {});
+    };
+    for (const ev of ['pointerdown', 'keydown', 'touchend']) window.addEventListener(ev, unlockAudio, { capture: true });
+
+    // Opening sequence (UA institutional logo) and main menu: menu.js. ?nointro opens straight into the viewer.
+    // While the menu is up the camera keeps orbiting, framed to the right of the menu column. On phones the menu is a
+    // bottom sheet, so the view zooms out 1.8x and puts the walker in the band above it.
+    // x, y: window offset as a fraction of the screen; s: window size (s > 1 shows a wider field).
+    const viewShift = { x: 0, y: 0, s: 1, tx: 0, ty: 0, ts: 1, dirty: false };
+    function menuFraming(on) {
+      const phone = window.innerWidth < 700, S = 1.8, cy = 0.21;   // phone: walker centred 21 % from the top
+      viewShift.ts = on && phone ? S : 1;
+      const panel = Math.min(380, Math.max(320, 0.28 * window.innerWidth));       // menu.js .mx-col width
+      viewShift.tx = !on ? 0 : phone ? 0.5 - S / 2 : -panel / 2 / window.innerWidth;
+      viewShift.ty = on && phone ? 0.5 - cy * S : 0;
+    }
+    function applyViewShift(dt) {
+      const d = Math.abs(viewShift.tx - viewShift.x) + Math.abs(viewShift.ty - viewShift.y) + Math.abs(viewShift.ts - viewShift.s);
+      if (!viewShift.dirty && d < 1e-4) return;
+      const k = d < 1e-4 ? 1 : Math.min(1, dt * 3.5);
+      for (const a of ['x', 'y', 's']) { const t = viewShift['t' + a]; viewShift[a] = Math.abs(t - viewShift[a]) < 1e-4 ? t : viewShift[a] + (t - viewShift[a]) * k; }
+      viewShift.dirty = false;
+      const w = window.innerWidth, h = window.innerHeight;
+      if (viewShift.x === 0 && viewShift.y === 0 && viewShift.s === 1) camera.clearViewOffset();
+      else camera.setViewOffset(w, h, viewShift.x * w, viewShift.y * h, w * viewShift.s, h * viewShift.s);
+    }
+    menuUI = createIntroMenu({
+      playIntro: !qs.has('nointro'),
+      soundOn: () => soundWanted,
+      walk: () => walkMeta,
+      mujoco: () => mujocoSummary,
+      onIntroDone: () => { document.documentElement.classList.remove('intro'); if (soundWanted) { ensureSound(); sound.setEnabled(true); } },
+      onOpen: () => { menuFraming(true); goToPreset('hero'); },
+      onStart: () => { menuFraming(false); goToPreset('hero'); },
+      onCamera: (key) => goToPreset(key),
+      onMotion: (mot) => setMotion(mot),
+      onParts: (partId) => partsUI.open(partId),
+      onCadLine: () => setCadLineMode(!cadLineOn),
+      onCover: () => { coverState = coverState === 0 ? 2 : 0; applyCoverState(); },
+    });
+    if (qs.has('nointro')) document.documentElement.classList.remove('intro');
+    document.getElementById('btn-menu').addEventListener('click', () => menuUI.openMenu());
+    document.getElementById('btn-back-pres').addEventListener('click', () => menuUI.openMenu());
+
+    const btnReal = document.getElementById('btn-real');
+    btnReal.classList.toggle('active', realOn);
+    btnReal.addEventListener('click', () => {
+      realOn = !realOn;
+      btnReal.classList.toggle('active', realOn);
+      if (realism) realism.setEnabled(realOn);
+      if (contact) contact.setEnabled(realOn);
+      applyBackground(currentBg);
+    });
+
+    document.getElementById('btn-hd').addEventListener('click', () => {
+      hdOn = !hdOn;
+      hdLevel = 0;
+      fpsWin = { t0: 0, n: 0 };
+      applyQuality();
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      if (menuUI) { menuFraming(menuUI.isOpen()); viewShift.dirty = true; }
+      applyQuality();
+    });
+
+    // Step HD down one level when the GPU can't keep ~45 fps (windows under 10 fps are a hidden or throttled tab: ignored)
+    let fpsWin = { t0: 0, n: 0 };
+    function qualityWatch(now) {
+      if (!hdOn || !mixer || document.hidden) { fpsWin = { t0: 0, n: 0 }; return; }
+      if (!fpsWin.t0) { fpsWin = { t0: now, n: 0 }; return; }
+      fpsWin.n++;
+      const el = now - fpsWin.t0;
+      if (el < 2000) return;
+      const fps = fpsWin.n * 1000 / el;
+      fpsWin = { t0: now, n: 0 };
+      if (fps >= 10 && fps < 45 && hdLevel < HD_LEVELS.length - 1) {
+        hdLevel++;
+        applyQuality();
+        console.info(`HD stepped down to ${renderer.getPixelRatio().toFixed(2)}x (${fps.toFixed(0)} fps)`);
+      }
+    }
+    applyQuality();
+
+    // -----------------------------------------------------------------------
+    // 6. CONTINUOUS 60 FPS LOOP + ZERO-SLIP TREADMILL SCROLL + TELEMETRY
+    // -----------------------------------------------------------------------
+    const clock = new THREE.Clock();
+    const tmpV = new THREE.Vector3();
+    let totalDistM = 0.0;
+
+    const elSpd = document.getElementById('tel-speed');
+    const elYL = document.getElementById('t-yl'), elYR = document.getElementById('t-yr');
+    const elHL = document.getElementById('t-hl'), elHR = document.getElementById('t-hr');
+    const elKL = document.getElementById('t-kl'), elKR = document.getElementById('t-kr');
+    const elAL = document.getElementById('t-al'), elAR = document.getElementById('t-ar');
+    const elSL = document.getElementById('t-sl'), elSR = document.getElementById('t-sr');
+
+    function fmtDeg(v) { return `${v >= 0 ? '+' : ''}${v.toFixed(1)}°`; }
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      if (now) qualityWatch(now);
+      const dtRaw = Math.min(clock.getDelta(), 0.05);
+      const dt = isPlaying ? dtRaw * speedMult : 0.0;
+      const curClipMeta = motionsMeta.clips?.[activeMotionName] || {};
+      const beltV = curClipMeta.beltSpeed || 0.0;
+
+      if (mixer && dt > 0) {
+        mixer.update(dt);
+        totalDistM += beltV * dt;
+      }
+
+      const activeTex = texCache[currentBg];
+      if (activeTex && beltV > 0) {
+        activeTex.runway.offset.x = (totalDistM / RUNWAY_TILE_M) % 1.0;
+        activeTex.ground.offset.x = (totalDistM / (76.0 / 28.0)) % 1.0;
+      }
+      if (treadmill.visible && beltV > 0) beltTex.offset.x = (totalDistM * BELT_REPEAT / BELT_LEN) % 1.0;
+      const totalSpan = PROP_COUNT * PROP_SPACING;
+      const halfSpan  = totalSpan * 0.5;
+      if (beltV > 0) {
+        for (const grp of (currentBg === 'plaza' ? plazaMovers : [])) {
+          let nx = grp.position.x - beltV * dt;
+          if (nx < -halfSpan) nx += totalSpan;
+          grp.position.x = nx;
+        }
+      }
+
+      if (activeAction && curClipMeta.telemetry && curClipMeta.telemetry.length > 1) {
+        const dur = activeAction.getClip().duration || curClipMeta.duration || 3.0;
+        const phi = ((activeAction.time % dur) + dur) % dur / dur;
+        const idx = Math.floor(phi * (curClipMeta.telemetry.length - 1));
+        const row = curClipMeta.telemetry[idx];
+        elSpd.textContent = beltV > 0 ? `${(beltV * (isPlaying ? speedMult : 0)).toFixed(2)} m/s` : `${dur.toFixed(1)} s cycle`;
+        // row = [yawR, hipR, kneeR, ankR, sprR, yawL, hipL, kneeL, ankL, sprL]
+        elYR.textContent = fmtDeg(row[0]); elHR.textContent = fmtDeg(row[1]); elKR.textContent = fmtDeg(row[2]); elAR.textContent = fmtDeg(row[3]); elSR.textContent = `${row[4].toFixed(1)} mm`;
+        elYL.textContent = fmtDeg(row[5]); elHL.textContent = fmtDeg(row[6]); elKL.textContent = fmtDeg(row[7]); elAL.textContent = fmtDeg(row[8]); elSL.textContent = `${row[9].toFixed(1)} mm`;
+      }
+
+      if (camTween) {
+        camTween.t = Math.min(1.0, camTween.t + dtRaw / camTween.dur);
+        const k = 1.0 - Math.pow(1.0 - camTween.t, 3);
+        camera.position.lerpVectors(camTween.p0, camTween.p1, k);
+        controls.target.lerpVectors(camTween.t0, camTween.t1, k);
+        if (camTween.t >= 1.0) camTween = null;
+      } else if (activePreset === 'spring' && springTrackObj) {
+        springTrackObj.getWorldPosition(tmpV);
+        tmpV.y -= 0.080;
+        controls.target.lerp(tmpV, 0.14);
+      }
+
+      controls.update();
+      if (activeAction) {
+        const dur = activeAction.getClip().duration || curClipMeta.duration || 3.0;
+        const ph = ((activeAction.time % dur) + dur) % dur / dur;
+        bioLab.update(ph, (now || 0) / 1000);
+        if (crutches) crutches.update(activeMotionName, ph);
+        if (sound) {
+          camera.updateMatrixWorld();
+          sound.update({
+            phase: ph,
+            playing: isPlaying,
+            steps: activeMotionName === 'Walk',
+            belt: beltV > 0,
+            speed: speedMult,
+            dt: dtRaw,
+            cycle: dur,
+            camera,
+          });
+        }
+      }
+      if (contact) contact.update();
+      applyViewShift(dtRaw);
+      renderer.render(scene, camera);
+    }
+
+    animate();
+  </script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+whiteboard_krakow_2048.jpg  (Lab backdrop, whiteboard on the +X wall)
+  Original: "Kraków, Reymonta 4, Wydział Fizyki, Astronomii i Informatyki Stosowanej UJ przed przebudową 156.jpg"
+  Author: Kamil Czaiński (Wikimedia Commons user Gaj777), photographed 4 May 2015
+  Source: https://commons.wikimedia.org/wiki/File:Krak%C3%B3w,_Reymonta_4,_Wydzia%C5%82_Fizyki,_Astronomii_i_Informatyki_Stosowanej_UJ_przed_przebudow%C4%85_156.jpg
+  License: CC BY-SA 4.0  https://creativecommons.org/licenses/by-sa/4.0
+  Downloaded 16 Dec 2026 (4000 x 3000, 2,942,306 bytes, SHA-1 7e75aef76b7bbb396d911bed1ad993987d0557b3).
+  Changes: perspective-rectified to a head-on view (aspect 1.888 estimated from the board corners), frame cropped,
+  lighting flattened to remove glare, resized to 2048 x 1085. This adapted image is shared under CC BY-SA 4.0.

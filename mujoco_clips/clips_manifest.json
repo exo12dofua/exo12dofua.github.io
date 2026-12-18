@@ -1,0 +1,37 @@
+[
+  {
+    "file": "01_push_recovery.webp",
+    "frames": 110,
+    "size_kb": 1143.3,
+    "width": 600,
+    "height": 466
+  },
+  {
+    "file": "02_hold_vs_kill.webp",
+    "frames": 44,
+    "size_kb": 861.5,
+    "width": 844,
+    "height": 466
+  },
+  {
+    "file": "03_sit_to_stand.webp",
+    "frames": 90,
+    "size_kb": 993.1,
+    "width": 600,
+    "height": 466
+  },
+  {
+    "file": "04_bathroom_yaw.webp",
+    "frames": 153,
+    "size_kb": 1473.4,
+    "width": 600,
+    "height": 466
+  },
+  {
+    "file": "05_level_walk.webp",
+    "frames": 90,
+    "size_kb": 1098.1,
+    "width": 600,
+    "height": 466
+  }
+]

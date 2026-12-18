@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Exo6DOF — Visor FEM 3D Interactivo (Torre Hip Yaw · CalculiX)</title>
+  <style>
+    :root {
+      --navy: #00378B;
+      --ink: #0f172a;
+      --muted: #526075;
+      --border: rgba(15, 23, 42, 0.16);
+      --panel: rgba(250, 251, 253, 0.94);
+      --sans: "Segoe UI", -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+      --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--sans); background: #edf1f6; color: var(--ink); user-select: none; }
+    #wrap { position: fixed; inset: 0; }
+    canvas { display: block; width: 100%; height: 100%; }
+
+    /* Left Simulation Control Panel */
+    #panel {
+      position: fixed; top: 14px; left: 14px; bottom: 14px; width: 304px; z-index: 20;
+      background: var(--panel); border: 1px solid var(--border);
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .p-head { padding: 12px 14px; border-bottom: 1px solid var(--border); background: #fff; }
+    .p-back {
+      display: inline-flex; align-items: center; gap: 6px; margin-bottom: 8px;
+      text-decoration: none; color: var(--navy); font-size: 12px; font-weight: 600;
+      border: 1px solid var(--navy); padding: 4px 9px; background: #fff;
+    }
+    .p-back:hover { background: var(--navy); color: #fff; }
+    .p-title { font-size: 14.5px; font-weight: 700; line-height: 1.25; }
+    .p-sub { font: 400 11px var(--mono); color: var(--muted); margin-top: 3px; }
+    .p-body { flex: 1; overflow-y: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 13px; }
+    .sec-h { font: 700 10px var(--mono); text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); margin-bottom: 6px; }
+
+    .case-btn {
+      width: 100%; text-align: left; appearance: none;
+      border: 1px solid var(--border); background: #fff; color: var(--ink);
+      font: 500 12px/1.3 var(--sans); padding: 7px 9px; cursor: pointer; margin-bottom: 5px;
+    }
+    .case-btn:hover { border-color: var(--navy); }
+    .case-btn.active { background: var(--navy); color: #fff; border-color: var(--navy); font-weight: 600; }
+
+    .chk { display: flex; align-items: center; gap: 8px; font-size: 12.5px; margin-bottom: 6px; cursor: pointer; }
+    .swatch { width: 11px; height: 11px; display: inline-block; border: 1px solid rgba(0,0,0,.25); flex-shrink: 0; }
+
+    .views { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+    .vbtn {
+      appearance: none; border: 1px solid var(--border); background: #fff; color: var(--ink);
+      font: 600 11.5px var(--sans); padding: 6px 8px; cursor: pointer;
+    }
+    .vbtn:hover { background: #0f172a; color: #fff; border-color: #0f172a; }
+
+    .stat-tab { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+    .stat-tab td { padding: 5px 0; border-top: 1px solid var(--border); }
+    .stat-tab td:first-child { color: var(--muted); }
+    .stat-tab td:last-child { text-align: right; font-family: var(--mono); font-weight: 600; }
+
+    #probe {
+      padding: 10px 14px; border-top: 1px solid var(--border); background: #fff;
+      font-family: var(--mono); font-size: 11px; line-height: 1.5; min-height: 76px;
+    }
+    #probe .pr-h { font-weight: 700; color: var(--navy); margin-bottom: 2px; }
+
+    /* Right SolidWorks-Simulation-style Colorbar */
+    #cbar {
+      position: fixed; top: 16px; right: 18px; z-index: 20;
+      background: var(--panel); border: 1px solid var(--border);
+      padding: 10px 12px; width: 136px; font-family: var(--mono);
+    }
+    .cb-title { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 2px; }
+    .cb-unit { font-size: 10px; color: var(--muted); margin-bottom: 8px; }
+    .cb-row { display: flex; gap: 8px; height: 260px; }
+    #cb-canvas { width: 22px; height: 260px; border: 1px solid rgba(15,23,42,.25); display: block; }
+    .cb-ticks { flex: 1; display: flex; flex-direction: column; justify-content: space-between; font-size: 10.5px; font-weight: 600; text-align: right; }
+    .cb-ref { margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--border); font-size: 10px; line-height: 1.45; color: var(--muted); }
+    .cb-ref b { color: var(--ink); }
+
+    /* Bottom Legend Bar */
+    #legend {
+      position: fixed; bottom: 14px; left: 332px; right: 18px; z-index: 20;
+      background: var(--panel); border: 1px solid var(--border);
+      padding: 8px 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      font-size: 12px;
+    }
+    .lg-items { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+    .lg-it { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
+    .lg-hint { font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
+    /* Phone layout: panel becomes a collapsible bottom sheet so the 3D canvas stays visible */
+    #panelToggle { display: none; }
+    @media (max-width: 720px) {
+      #panel { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 52vh; }
+      body.panel-hidden #panel { display: none; }
+      #panelToggle {
+        display: block; position: fixed; top: 10px; left: 10px; z-index: 30;
+        background: #fff; color: var(--navy); border: 1px solid var(--navy);
+        font: 600 12px var(--sans); padding: 6px 10px;
+      }
+      #cbar { top: 10px; right: 10px; width: 112px; padding: 8px; }
+      .cb-row, #cb-canvas { height: 150px; }
+      .cb-ref { display: none; }
+      #legend { display: none; }
+    }
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./vendor/three.module.min.js",
+      "three/addons/": "./vendor/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <button id="panelToggle" type="button" aria-controls="panel">Ocultar panel</button>
+  <script>
+    document.getElementById('panelToggle').addEventListener('click', (e) => {
+      const hidden = document.body.classList.toggle('panel-hidden');
+      e.currentTarget.textContent = hidden ? 'Mostrar panel' : 'Ocultar panel';
+    });
+  </script>
+  <div id="wrap"></div>
+
+  <aside id="panel">
+    <div class="p-head">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+        <a class="p-back" style="margin-bottom:0;" href="./index.html?nointro">← Visor Exo6DOF</a>
+        <a class="p-back" style="margin-bottom:0;" href="./fem_all_parts.html">FEM Todas las Piezas →</a>
+      </div>
+      <div class="p-title">FEM 3D · Torre Hip Yaw</div>
+      <div class="p-sub" id="mesh-sub">Cargando malla CalculiX B7s…</div>
+    </div>
+    <div class="p-body">
+      <div>
+        <div class="sec-h">Geometría / Variante de Torre</div>
+        <select id="sel-var" style="width:100%;padding:6px 8px;border:1px solid var(--navy);background:#fff;font:600 12px var(--sans);color:var(--ink);cursor:pointer;">
+          <option value="baseline" selected>Baseline Rev J (actual · 2,60 kg)</option>
+          <option value="opt1_rear_block">Opción 1: Placa 12 + Bloque 18 (Z=902)</option>
+          <option value="opt2_double_plate">Opción 2: Doble placa frente/atrás (12+12)</option>
+          <option value="opt3_c_channel">Opción 3: Canal-C (12mm + 2 costillas X–Z)</option>
+          <option value="opt4_topo_25d">Opción 4: Topo-Opt 2.5D CNC (sobre Opción 1)</option>
+          <option value="opt5_revk_3part">Opción 5 (RevK Prelim): Torre 3 Placas CNC (2,24 kg)</option>
+        </select>
+      </div>
+
+      <div>
+        <div class="sec-h">Caso de carga</div>
+        <button class="case-btn active" data-case="walking">Marcha: 1400 N + 200 N·m pitch</button>
+        <button class="case-btn" data-case="peak">Pico: 2100 N + 320 N·m pitch</button>
+        <button class="case-btn" data-case="vertical">Solo vertical: 1400 N (brazo 114 mm)</button>
+        <button class="case-btn" data-case="pitch">Solo par pitch X12: 320 N·m</button>
+      </div>
+
+      <div>
+        <div class="sec-h">Representación de carga (DCL equivalente)</div>
+        <select id="sel-fbd" style="width:100%;padding:6px 8px;border:1px solid var(--border);background:#fff;font:500 12px var(--sans);color:var(--ink);cursor:pointer;">
+          <option value="resultant" selected>Resultantes en rodamiento (Fz + My + Mroll)</option>
+          <option value="nodal">Fuerzas nodales reales CalculiX (anillo Z=1004)</option>
+          <option value="remote">Carga remota en pierna (Fz a 114 mm + My)</option>
+        </select>
+      </div>
+
+      <div>
+        <div class="sec-h">Capas tipo Simulation</div>
+        <label class="chk"><input type="checkbox" id="chk-stress" checked /><span class="swatch" style="background:linear-gradient(90deg,#0000ff,#00ff00,#ff0000)"></span>Mapa de esfuerzos von Mises</label>
+        <label class="chk"><input type="checkbox" id="chk-load" checked /><span class="swatch" style="background:#d9006c"></span>Cargas aplicadas (DCL seleccionado)</label>
+        <label class="chk"><input type="checkbox" id="chk-fix" checked /><span class="swatch" style="background:#16a34a"></span>Empotramiento FIX (X=−136)</label>
+        <label class="chk"><input type="checkbox" id="chk-react" checked /><span class="swatch" style="background:#00378B"></span>Reacción total (ΣRF + ΣMR)</label>
+        <label class="chk"><input type="checkbox" id="chk-hot" checked /><span class="swatch" style="background:#dc2626"></span>Puntos críticos (borde / &gt;12 mm)</label>
+        <label class="chk"><input type="checkbox" id="chk-wire" /><span class="swatch" style="background:#334155"></span>Malla superficial C3D10</label>
+      </div>
+
+      <div>
+        <div class="sec-h">Vistas rápidas</div>
+        <div class="views">
+          <button class="vbtn" data-view="iso">Isométrica</button>
+          <button class="vbtn" data-view="side">Lateral X–Z</button>
+          <button class="vbtn" data-view="rear">Trasera (FIX)</button>
+          <button class="vbtn" data-view="top">Superior (LOAD)</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="sec-h">Resumen del caso activo</div>
+        <table class="stat-tab" id="stat-tab"></table>
+      </div>
+    </div>
+
+    <div id="probe">
+      <div class="pr-h">Sonda interactiva (mueve el cursor sobre la pieza)</div>
+      <div id="probe-val">Pasa el ratón por cualquier cara de la torre para leer σ von Mises y Factor de Seguridad.</div>
+    </div>
+  </aside>
+
+  <aside id="cbar">
+    <div class="cb-title">von Mises</div>
+    <div class="cb-unit">MPa (Al 7075-T651)</div>
+    <div class="cb-row">
+      <canvas id="cb-canvas" width="22" height="260"></canvas>
+      <div class="cb-ticks" id="cb-ticks"></div>
+    </div>
+    <div class="cb-ref">
+      <div>Fluencia Sy: <b>503 MPa</b></div>
+      <div>Fatiga 5×10⁸: <b>159 MPa</b></div>
+    </div>
+  </aside>
+
+  <footer id="legend">
+    <div class="lg-items">
+      <span class="lg-it"><span class="swatch" style="background:#d9006c"></span>Carga Fz</span>
+      <span class="lg-it"><span class="swatch" style="background:#7c3aed"></span>Momento My pitch (→→ + arco)</span>
+      <span class="lg-it"><span class="swatch" style="background:#ea580c"></span>Momento Mroll 114 mm (→→ + arco)</span>
+      <span class="lg-it"><span class="swatch" style="background:#16a34a"></span>Empotramiento FIX</span>
+      <span class="lg-it"><span class="swatch" style="background:#00378B"></span>Reacción ΣRF / ΣMR</span>
+    </div>
+    <div class="lg-hint">Arrastrar: rotar · Rueda: zoom · Clic der.: mover</div>
+  </footer>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const subEl = document.getElementById('mesh-sub');
+    if (location.protocol === 'file:') {
+      subEl.innerHTML = 'Abre vía servidor local: <a href="http://127.0.0.1:8766/fem_viewer.html" style="color:#00378B;font-weight:700">http://127.0.0.1:8766/fem_viewer.html</a>';
+    }
+
+    // Classic SolidWorks Simulation rainbow/jet colormap (blue -> cyan -> green -> yellow -> red)
+    function jetColor(t) {
+      t = Math.max(0, Math.min(1, t));
+      const r = Math.max(0, Math.min(1, 1.5 - Math.abs(4 * t - 3)));
+      const g = Math.max(0, Math.min(1, 1.5 - Math.abs(4 * t - 2)));
+      const b = Math.max(0, Math.min(1, 1.5 - Math.abs(4 * t - 1)));
+      return [r, g, b];
+    }
+
+    function drawColorbar(vmax) {
+      const c = document.getElementById('cb-canvas');
+      const g = c.getContext('2d');
+      for (let y = 0; y < c.height; y++) {
+        const t = 1 - y / (c.height - 1);
+        const [r, gr, b] = jetColor(t);
+        g.fillStyle = `rgb(${Math.round(r*255)},${Math.round(gr*255)},${Math.round(b*255)})`;
+        g.fillRect(0, y, c.width, 1);
+      }
+      // Draw fatigue marker line at 159 MPa if inside scale
+      if (vmax >= 159) {
+        const yf = Math.round((1 - 159 / vmax) * (c.height - 1));
+        g.fillStyle = '#000';
+        g.fillRect(0, yf - 1, c.width, 2);
+      }
+      const ticks = document.getElementById('cb-ticks');
+      const n = 6;
+      ticks.innerHTML = Array.from({ length: n }, (_, i) => {
+        const v = vmax * (1 - i / (n - 1));
+        return `<div>${v.toFixed(0)}</div>`;
+      }).join('');
+    }
+
+    async function init() {
+    // Scene setup (Three.js Y-up; map CAD (X, Y, Z) -> Three (X, Z, -Y) in meters centered at tower)
+    const wrap = document.getElementById('wrap');
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    wrap.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xedf1f6);
+
+    const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.01, 20);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x94a3b8, 0.95));
+    const dl1 = new THREE.DirectionalLight(0xffffff, 1.05); dl1.position.set(1.5, 2.2, 1.8); scene.add(dl1);
+    const dl2 = new THREE.DirectionalLight(0xe2e8f0, 0.55); dl2.position.set(-2.0, -0.8, -1.5); scene.add(dl2);
+
+    const [rBase, rVars] = await Promise.all([
+      fetch('./fem_tower_b7.json?v=1'),
+      fetch('./fem_tower_variants.json?v=2').catch(() => null),
+    ]);
+    if (!rBase.ok) throw new Error(`HTTP ${rBase.status} cargando fem_tower_b7.json`);
+    const ALL_MODELS = { baseline: await rBase.json() };
+    ALL_MODELS.baseline.mass_kg = 2.60;
+    if (rVars && rVars.ok) Object.assign(ALL_MODELS, await rVars.json());
+
+    let D = ALL_MODELS.baseline;
+    let nVerts = 0, cx = 0, cy = 0, cz = 0;
+    const toThree = (p) => new THREE.Vector3((p[0] - cx) / 1000, (p[2] - cz) / 1000, -(p[1] - cy) / 1000);
+
+    const matStress = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.08, side: THREE.DoubleSide });
+    const matPlain  = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.35, metalness: 0.45, side: THREE.DoubleSide });
+    const wireMat   = new THREE.MeshBasicMaterial({ color: 0x1e293b, wireframe: true, transparent: true, opacity: 0.25 });
+    const edgeMat   = new THREE.LineBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.22 });
+
+    let geom = null, towerMesh = null, wireMesh = null, edgeLines = null;
+    const fixGroup = new THREE.Group(); scene.add(fixGroup);
+    const reactGroup = new THREE.Group(); scene.add(reactGroup);
+    const loadGroup = new THREE.Group(); scene.add(loadGroup);
+    const momGroup = new THREE.Group(); scene.add(momGroup);
+    const hotGroup = new THREE.Group(); scene.add(hotGroup);
+
+    // Helper: 3D solid Simulation arrow (shaft + single or double arrowhead for moment pseudovector!)
+    function makeArrow3D(origin, dir, length, colorHex, radius = 0.0022, doubleHead = false) {
+      const grp = new THREE.Group();
+      const headLen = Math.min(length * 0.28, radius * 4.8);
+      const shaftLen = Math.max(0.004, length - (doubleHead ? headLen * 1.65 : headLen));
+      const mat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.32, metalness: 0.12 });
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, shaftLen, 12), mat);
+      shaft.position.y = shaftLen / 2;
+      const cone1 = new THREE.Mesh(new THREE.ConeGeometry(radius * 2.35, headLen, 14), mat);
+      cone1.position.y = shaftLen + headLen / 2;
+      grp.add(shaft, cone1);
+      if (doubleHead) {
+        const cone2 = new THREE.Mesh(new THREE.ConeGeometry(radius * 2.35, headLen, 14), mat);
+        cone2.position.y = shaftLen + headLen * 1.15;
+        grp.add(cone2);
+      }
+      grp.position.copy(origin);
+      grp.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+      return grp;
+    }
+
+    // Helper: 3D Moment Symbol = Double-Headed Right-Hand-Rule Pseudovector (→→) + Curved Torque Arc
+    function makeMoment3D(center, axisDir, colorHex, vecLen = 0.085, arcR = 0.036, arcRad = 4.2) {
+      const grp = new THREE.Group();
+      const ax = axisDir.clone().normalize();
+      grp.add(makeArrow3D(center.clone().addScaledVector(ax, -vecLen * 0.28), ax, vecLen, colorHex, 0.0032, true));
+      const ref = Math.abs(ax.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+      const u = new THREE.Vector3().crossVectors(ax, ref).normalize();
+      const v = new THREE.Vector3().crossVectors(ax, u).normalize();
+      const segs = 36, pts = [];
+      const a0 = -arcRad * 0.5;
+      for (let i = 0; i <= segs; i++) {
+        const a = a0 + (arcRad * i) / segs;
+        pts.push(center.clone().addScaledVector(u, Math.cos(a) * arcR).addScaledVector(v, Math.sin(a) * arcR));
+      }
+      const curve = new THREE.CatmullRomCurve3(pts);
+      const mat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.32, metalness: 0.12 });
+      grp.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 40, 0.0024, 10, false), mat));
+      const pEnd = pts[pts.length - 1];
+      const tan = pEnd.clone().sub(pts[pts.length - 2]).normalize();
+      const head = new THREE.Mesh(new THREE.ConeGeometry(0.0068, 0.015, 14), mat);
+      head.position.copy(pEnd);
+      head.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tan);
+      grp.add(head);
+      return grp;
+    }
+
+    function loadVariant(varKey) {
+      D = ALL_MODELS[varKey] || ALL_MODELS.baseline;
+      subEl.textContent = D.mesh + (D.mass_kg ? ` · ${D.mass_kg} kg` : '');
+      if (towerMesh) { scene.remove(towerMesh, wireMesh, edgeLines); geom.dispose(); }
+      while (fixGroup.children.length) fixGroup.remove(fixGroup.children[0]);
+      while (hotGroup.children.length) hotGroup.remove(hotGroup.children[0]);
+
+      nVerts = D.positions.length / 3;
+      cx = 0; cy = 0; cz = 0;
+      for (let i = 0; i < nVerts; i++) { cx += D.positions[3*i]; cy += D.positions[3*i+1]; cz += D.positions[3*i+2]; }
+      cx /= nVerts; cy /= nVerts; cz /= nVerts;
+
+      const posArr = new Float32Array(nVerts * 3);
+      const colArr = new Float32Array(nVerts * 3);
+      for (let i = 0; i < nVerts; i++) {
+        const v = toThree([D.positions[3*i], D.positions[3*i+1], D.positions[3*i+2]]);
+        posArr[3*i] = v.x; posArr[3*i+1] = v.y; posArr[3*i+2] = v.z;
+      }
+      geom = new THREE.BufferGeometry();
+      geom.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+      geom.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
+      geom.setIndex(D.indices);
+      geom.computeVertexNormals();
+
+      const stressOn = document.getElementById('chk-stress').checked;
+      const wireOn = document.getElementById('chk-wire').checked;
+      towerMesh = new THREE.Mesh(geom, stressOn ? matStress : matPlain);
+      wireMesh = new THREE.Mesh(geom, wireMat); wireMesh.visible = wireOn;
+      edgeLines = new THREE.LineSegments(new THREE.EdgesGeometry(geom, 28), edgeMat);
+      scene.add(towerMesh, wireMesh, edgeLines);
+
+      // Green FIX constraint arrows oriented automatically per clamped face
+      for (const pt of D.fix_pts) {
+        const tip = toThree(pt);
+        let dir = new THREE.Vector3(1, 0, 0);
+        if (Math.abs(pt[2] - 902.0) < 0.5 && pt[0] < -136.5) dir = new THREE.Vector3(0, 1, 0); // crossbar top Z=902
+        else if (Math.abs(pt[0] + 170.0) < 0.5) dir = new THREE.Vector3(-1, 0, 0);              // crossbar rear X=-170
+        const start = tip.clone().addScaledVector(dir, -0.022);
+        fixGroup.add(makeArrow3D(start, dir, 0.021, 0x16a34a, 0.0017));
+      }
+
+      const mEdge = new THREE.Mesh(new THREE.SphereGeometry(0.006, 16, 16), new THREE.MeshBasicMaterial({ color: 0xdc2626 }));
+      mEdge.position.copy(toThree(D.hotspots.edge.p));
+      const mValid = new THREE.Mesh(new THREE.SphereGeometry(0.006, 16, 16), new THREE.MeshBasicMaterial({ color: 0x9333ea }));
+      mValid.position.copy(toThree(D.hotspots.valid.p));
+      hotGroup.add(mEdge, mValid);
+
+      applyCase(activeCase);
+    }
+
+    let activeCase = 'walking';
+    let fbdMode = 'resultant'; // 'resultant' | 'nodal' | 'remote' (mutually exclusive FBD representations — NEVER double-counted!)
+
+    function rebuildArrows(caseKey) {
+      while (loadGroup.children.length) loadGroup.remove(loadGroup.children[0]);
+      while (momGroup.children.length) momGroup.remove(momGroup.children[0]);
+      while (reactGroup.children.length) reactGroup.remove(reactGroup.children[0]);
+
+      const meta = D.cases_meta[caseKey];
+      const pYawSeat = toThree([0, 47, 1004]);
+      const pYawTop  = toThree([0, 47, 1028]);
+
+      if (fbdMode === 'nodal') {
+        // MODE 2: Exact CalculiX nodal forces ONLY (already statically equivalent to Fz + Mroll + My)
+        const vals = D.load_arrows.map((a) => Math.abs(a[caseKey]));
+        const fmax = Math.max(1, ...vals);
+        for (const a of D.load_arrows) {
+          const fz = a[caseKey];
+          if (Math.abs(fz) < 0.5) continue;
+          const mag = 0.016 + 0.044 * (Math.abs(fz) / fmax);
+          const seatPt = toThree(a.p);
+          const dir = new THREE.Vector3(0, fz >= 0 ? 1 : -1, 0);
+          const origin = fz >= 0 ? seatPt.clone().add(new THREE.Vector3(0, -mag, 0)) : seatPt.clone();
+          const col = fz >= 0 ? 0xd9006c : 0xea580c;
+          loadGroup.add(makeArrow3D(origin, dir, mag, col, 0.0020));
+        }
+      } else if (fbdMode === 'resultant') {
+        // MODE 1 (Default): Clean statically equivalent resultants AT the bearing center (0, 47, 1004)
+        //   - Fz centered on yaw axis (NO offset floating arrow!)
+        //   - My pitch pseudovector + arc
+        //   - Mroll pseudovector + arc (equivalent of the 114 mm leg offset)
+        if (meta.fz > 0) {
+          loadGroup.add(makeArrow3D(pYawSeat.clone().add(new THREE.Vector3(0, -0.078, 0)), new THREE.Vector3(0, 1, 0), 0.078, 0xd9006c, 0.0044));
+        }
+        if (meta.mp > 0) {
+          momGroup.add(makeMoment3D(pYawTop, new THREE.Vector3(0, 0, -1), 0x7c3aed, 0.095, 0.036, 4.3));
+        }
+        if (meta.mroll > 0) {
+          momGroup.add(makeMoment3D(pYawTop.clone().add(new THREE.Vector3(0, 0.012, 0)), new THREE.Vector3(-1, 0, 0), 0xea580c, 0.088, 0.028, 4.0));
+        }
+      } else if (fbdMode === 'remote') {
+        // MODE 3: Remote leg line Fz at 114 mm inboard + My pitch ONLY (NO separate Mroll arrow, since the 114 mm arm IS Mroll!)
+        if (meta.fz > 0) {
+          const pLeg = toThree([0, -67, 1004]);
+          const armGeo = new THREE.BufferGeometry().setFromPoints([pYawSeat, pLeg]);
+          loadGroup.add(new THREE.Line(armGeo, new THREE.LineBasicMaterial({ color: 0xd9006c })));
+          loadGroup.add(makeArrow3D(pLeg.clone().add(new THREE.Vector3(0, -0.078, 0)), new THREE.Vector3(0, 1, 0), 0.078, 0xd9006c, 0.0044));
+        }
+        if (meta.mp > 0) {
+          momGroup.add(makeMoment3D(pYawTop, new THREE.Vector3(0, 0, -1), 0x7c3aed, 0.095, 0.036, 4.3));
+        }
+      }
+
+      // Blue resultant reaction force ΣRFz + opposing reaction moment pseudovector ΣMR on FIX face X = -136
+      const pFixMid = toThree([-162, 30, 860]);
+      if (Math.abs(meta.rf_z) > 1) {
+        reactGroup.add(makeArrow3D(pFixMid.clone().add(new THREE.Vector3(0, 0.042, 0)), new THREE.Vector3(0, -1, 0), 0.084, 0x00378B, 0.0046));
+      }
+      reactGroup.add(makeMoment3D(pFixMid.clone().add(new THREE.Vector3(-0.018, 0.01, 0)), new THREE.Vector3(0, 0, 1), 0x00378B, 0.085, 0.030, 4.1));
+    }
+
+    function applyCase(caseKey) {
+      activeCase = caseKey;
+      const arr = D.stress[caseKey];
+      const meta = D.cases_meta[caseKey];
+      const vmax = caseKey === 'peak' ? 280 : caseKey === 'walking' ? 185 : caseKey === 'pitch' ? 160 : 110;
+      const cAttr = geom.attributes.color;
+      for (let i = 0; i < nVerts; i++) {
+        const [r, g, b] = jetColor(arr[i] / vmax);
+        cAttr.setXYZ(i, r, g, b);
+      }
+      cAttr.needsUpdate = true;
+      drawColorbar(vmax);
+      rebuildArrows(caseKey);
+
+      document.querySelectorAll('.case-btn').forEach((b) => b.classList.toggle('active', b.dataset.case === caseKey));
+      const fsY = (D.yield_MPa / meta.max_away).toFixed(2);
+      const fsF = (D.fatigue_MPa / meta.max_away).toFixed(2);
+      document.getElementById('stat-tab').innerHTML = `
+        <tr><td>Carga vertical Fz</td><td>${meta.fz} N</td></tr>
+        <tr><td>Par pitch X12 (My)</td><td>${meta.mp} N·m</td></tr>
+        <tr><td>Momento roll (114 mm)</td><td>${meta.mroll} N·m</td></tr>
+        <tr><td>Reacción ΣRFz (FIX)</td><td>${meta.rf_z} N</td></tr>
+        <tr><td>σ máx. válido (&gt;12 mm)</td><td>${meta.max_away} MPa</td></tr>
+        <tr><td>σ pico borde empotr.</td><td>${meta.max_all} MPa</td></tr>
+        <tr><td>FS fluencia (503 MPa)</td><td>${fsY}×</td></tr>
+        <tr><td>FS fatiga (159 MPa)</td><td style="color:${Number(fsF)<1?'#dc2626':'#0f172a'}">${fsF}×</td></tr>
+      `;
+    }
+
+    function setView(v) {
+      controls.target.set(0.01, -0.01, 0.0);
+      if (v === 'iso')  camera.position.set(-0.42, 0.22, 0.44);
+      if (v === 'side') camera.position.set(0.02, -0.01, 0.52);
+      if (v === 'rear') camera.position.set(-0.50, 0.05, -0.16);
+      if (v === 'top')  camera.position.set(0.02, 0.54, 0.02);
+      controls.update();
+    }
+
+    document.getElementById('sel-var').addEventListener('change', (e) => loadVariant(e.target.value));
+    document.querySelectorAll('.case-btn').forEach((b) => b.addEventListener('click', () => applyCase(b.dataset.case)));
+    document.querySelectorAll('.vbtn').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
+    document.getElementById('chk-stress').addEventListener('change', (e) => { towerMesh.material = e.target.checked ? matStress : matPlain; });
+    document.getElementById('sel-fbd').addEventListener('change', (e) => { fbdMode = e.target.value; rebuildArrows(activeCase); });
+    document.getElementById('chk-load').addEventListener('change', (e) => { loadGroup.visible = e.target.checked; momGroup.visible = e.target.checked; });
+    document.getElementById('chk-fix').addEventListener('change', (e) => { fixGroup.visible = e.target.checked; });
+    document.getElementById('chk-react').addEventListener('change', (e) => { reactGroup.visible = e.target.checked; });
+    document.getElementById('chk-hot').addEventListener('change', (e) => { hotGroup.visible = e.target.checked; });
+    document.getElementById('chk-wire').addEventListener('change', (e) => { wireMesh.visible = e.target.checked; });
+
+    // Interactive hover probe (raycast on real CalculiX surface triangles!)
+    const ray = new THREE.Raycaster();
+    const mouse = new THREE.Vector2();
+    const probeVal = document.getElementById('probe-val');
+    renderer.domElement.addEventListener('pointermove', (e) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      ray.setFromCamera(mouse, camera);
+      const hits = ray.intersectObject(towerMesh, false);
+      if (!hits.length) return;
+      const h = hits[0];
+      const f = h.face;
+      const sArr = D.stress[activeCase];
+      const sig = (sArr[f.a] + sArr[f.b] + sArr[f.c]) / 3;
+      const xMm = h.point.x * 1000 + cx;
+      const yMm = -h.point.z * 1000 + cy;
+      const zMm = h.point.y * 1000 + cz;
+      const fsY = sig > 0.1 ? (D.yield_MPa / sig).toFixed(2) + '×' : '∞';
+      const fsF = sig > 0.1 ? (D.fatigue_MPa / sig).toFixed(2) + '×' : '∞';
+      probeVal.innerHTML =
+        `σ von Mises: <b>${sig.toFixed(1)} MPa</b> · FS fluencia: <b>${fsY}</b> · fatiga: <b>${fsF}</b><br>` +
+        `CAD (mm): X=${xMm.toFixed(1)}, Y=${yMm.toFixed(1)}, Z=${zMm.toFixed(1)}`;
+    });
+
+    const initVar = new URLSearchParams(location.search).get('var') || 'baseline';
+    const selVar = document.getElementById('sel-var');
+    if (ALL_MODELS[initVar]) selVar.value = initVar;
+    loadVariant(ALL_MODELS[initVar] ? initVar : 'baseline');
+    setView('iso');
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+    (function loop() { requestAnimationFrame(loop); controls.update(); renderer.render(scene, camera); })();
+    }
+
+    init().catch((err) => {
+      console.error('FEM 3D init error:', err);
+      subEl.innerHTML = `<span style="color:#dc2626">Error: ${err && err.message ? err.message : err}</span>`;
+    });
+  </script>
+  <script>
+    if (location.protocol === 'file:') {
+      const el = document.getElementById('mesh-sub');
+      if (el) el.innerHTML = 'Este visor requiere el servidor local: <a href="http://127.0.0.1:8766/fem_viewer.html" style="color:#00378B;font-weight:700">Abrir http://127.0.0.1:8766/fem_viewer.html</a>';
+    }
+  </script>
+</body>
+</html>

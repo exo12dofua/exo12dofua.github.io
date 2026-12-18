@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Exo6DOF — Visor FEM 3D Completo (Todas las Piezas Estructurales · Verificación Manual)</title>
+  <style>
+    :root {
+      --navy: #00378B;
+      --amber: #b45309;
+      --ink: #0f172a;
+      --muted: #526075;
+      --border: rgba(15, 23, 42, 0.16);
+      --panel: rgba(250, 251, 253, 0.95);
+      --sans: "Segoe UI", -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+      --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--sans); background: #edf1f6; color: var(--ink); user-select: none; }
+    #wrap { position: fixed; inset: 0; }
+    canvas { display: block; width: 100%; height: 100%; }
+
+    #panel {
+      position: fixed; top: 14px; left: 14px; bottom: 14px; width: 324px; z-index: 20;
+      background: var(--panel); border: 1px solid var(--border);
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .p-head { padding: 11px 14px; border-bottom: 1px solid var(--border); background: #fff; }
+    .p-nav { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+    .p-back {
+      display: inline-flex; align-items: center; gap: 5px;
+      text-decoration: none; color: var(--navy); font-size: 11.5px; font-weight: 600;
+      border: 1px solid var(--navy); padding: 4px 8px; background: #fff;
+    }
+    .p-back:hover { background: var(--navy); color: #fff; }
+    .p-title { font-size: 14px; font-weight: 700; line-height: 1.25; }
+    .p-sub { font: 400 10.5px var(--mono); color: var(--muted); margin-top: 3px; }
+    .p-badge {
+      margin-top: 7px; padding: 5px 8px; font-size: 10.5px; font-weight: 600; line-height: 1.3;
+      background: #fef3c7; border: 1px solid #f59e0b; color: #92400e;
+    }
+    .p-body { flex: 1; overflow-y: auto; padding: 11px 14px; display: flex; flex-direction: column; gap: 12px; }
+    .sec-h { font: 700 10px var(--mono); text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); margin-bottom: 5px; }
+
+    select.ctrl {
+      width: 100%; padding: 6px 8px; border: 1px solid var(--navy); background: #fff;
+      font: 600 12px var(--sans); color: var(--ink); cursor: pointer;
+    }
+    .case-btn {
+      width: 100%; text-align: left; appearance: none;
+      border: 1px solid var(--border); background: #fff; color: var(--ink);
+      font: 500 11.5px/1.3 var(--sans); padding: 7px 9px; cursor: pointer; margin-bottom: 5px;
+    }
+    .case-btn:hover { border-color: var(--navy); }
+    .case-btn.active { background: var(--navy); color: #fff; border-color: var(--navy); font-weight: 600; }
+
+    .chk { display: flex; align-items: center; gap: 8px; font-size: 12px; margin-bottom: 5px; cursor: pointer; }
+    .swatch { width: 11px; height: 11px; display: inline-block; border: 1px solid rgba(0,0,0,.25); flex-shrink: 0; }
+    .bc-note { font-size: 11px; line-height: 1.4; color: var(--muted); background: #fff; border: 1px solid var(--border); padding: 7px 9px; }
+    .bc-note b { color: var(--ink); }
+
+    .stat-tab { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+    .stat-tab td { padding: 4.5px 0; border-top: 1px solid var(--border); }
+    .stat-tab td:first-child { color: var(--muted); }
+    .stat-tab td:last-child { text-align: right; font-family: var(--mono); font-weight: 600; }
+
+    #probe {
+      padding: 9px 14px; border-top: 1px solid var(--border); background: #fff;
+      font-family: var(--mono); font-size: 11px; line-height: 1.45; min-height: 74px;
+    }
+    #probe .pr-h { font-weight: 700; color: var(--navy); margin-bottom: 2px; }
+
+    #cbar {
+      position: fixed; top: 16px; right: 18px; z-index: 20;
+      background: var(--panel); border: 1px solid var(--border);
+      padding: 10px 12px; width: 142px; font-family: var(--mono);
+    }
+    .cb-title { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 2px; }
+    .cb-unit { font-size: 10px; color: var(--muted); margin-bottom: 8px; }
+    .cb-row { display: flex; gap: 8px; height: 250px; }
+    #cb-canvas { width: 22px; height: 250px; border: 1px solid rgba(15,23,42,.25); display: block; }
+    .cb-ticks { flex: 1; display: flex; flex-direction: column; justify-content: space-between; font-size: 10.5px; font-weight: 600; text-align: right; }
+    .cb-ref { margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--border); font-size: 10px; line-height: 1.45; color: var(--muted); }
+    .cb-ref b { color: var(--ink); }
+
+    #legend {
+      position: fixed; bottom: 14px; left: 352px; right: 18px; z-index: 20;
+      background: var(--panel); border: 1px solid var(--border);
+      padding: 8px 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      font-size: 11.5px;
+    }
+    .lg-items { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    .lg-it { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
+    .lg-hint { font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
+    /* Phone layout: panel becomes a collapsible bottom sheet so the 3D canvas stays visible */
+    #panelToggle { display: none; }
+    @media (max-width: 720px) {
+      #panel { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 52vh; }
+      body.panel-hidden #panel { display: none; }
+      #panelToggle {
+        display: block; position: fixed; top: 10px; left: 10px; z-index: 30;
+        background: #fff; color: var(--navy); border: 1px solid var(--navy);
+        font: 600 12px var(--sans); padding: 6px 10px;
+      }
+      #cbar { top: 10px; right: 10px; width: 112px; padding: 8px; }
+      .cb-row, #cb-canvas { height: 150px; }
+      .cb-ref { display: none; }
+      #legend { display: none; }
+    }
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./vendor/three.module.min.js",
+      "three/addons/": "./vendor/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <button id="panelToggle" type="button" aria-controls="panel">Ocultar panel</button>
+  <script>
+    document.getElementById('panelToggle').addEventListener('click', (e) => {
+      const hidden = document.body.classList.toggle('panel-hidden');
+      e.currentTarget.textContent = hidden ? 'Mostrar panel' : 'Ocultar panel';
+    });
+  </script>
+  <div id="wrap"></div>
+
+  <aside id="panel">
+    <div class="p-head">
+      <div class="p-nav">
+        <a class="p-back" href="./index.html?nointro">← Visor Exo6DOF</a>
+        <a class="p-back" href="./fem_viewer.html">Torre (Variantes)</a>
+      </div>
+      <div class="p-title">FEM 3D Completo · Todas las Piezas</div>
+      <div class="p-sub" id="mesh-sub">Cargando resultados CalculiX C3D10…</div>
+      <div class="p-badge">⚠ PRELIMINAR — Pendiente de verificación manual de cargas, apoyos y reacciones por el usuario antes de aprobar cambios.</div>
+    </div>
+    <div class="p-body">
+      <div>
+        <div class="sec-h">Pieza Estructural (Al 7075-T651)</div>
+        <select id="sel-part" class="ctrl"></select>
+      </div>
+
+      <div>
+        <div class="sec-h">Caso de Carga (MuJoCo 156,1 kg)</div>
+        <div id="case-list"></div>
+      </div>
+
+      <div>
+        <div class="sec-h">Representación de Carga (DCL)</div>
+        <select id="sel-fbd" class="ctrl" style="border-color:var(--border);font-weight:500;">
+          <option value="resultant" selected>Resultantes: Fuerza F + Pseudovector Momento M (→→)</option>
+          <option value="nodal">Fuerzas nodales reales aplicadas en CalculiX</option>
+        </select>
+      </div>
+
+      <div>
+        <div class="sec-h">Capas 3D tipo Simulation</div>
+        <label class="chk"><input type="checkbox" id="chk-stress" checked /><span class="swatch" style="background:linear-gradient(90deg,#0000ff,#00ff00,#ff0000)"></span>Mapa de esfuerzos von Mises</label>
+        <label class="chk"><input type="checkbox" id="chk-load" checked /><span class="swatch" style="background:#d9006c"></span>Carga F + Momento M (→→)</label>
+        <label class="chk"><input type="checkbox" id="chk-fix" checked /><span class="swatch" style="background:#16a34a"></span>Empotramiento FIX (UX=UY=UZ=0)</label>
+        <label class="chk"><input type="checkbox" id="chk-react" checked /><span class="swatch" style="background:#00378B"></span>Reacción total (ΣRF + ΣRM →→)</label>
+        <label class="chk"><input type="checkbox" id="chk-hot" checked /><span class="swatch" style="background:#dc2626"></span>Puntos críticos (interior / borde)</label>
+        <label class="chk"><input type="checkbox" id="chk-wire" /><span class="swatch" style="background:#334155"></span>Malla superficial C3D10</label>
+      </div>
+
+      <div class="bc-note" id="bc-note"></div>
+
+      <div>
+        <div class="sec-h">Resumen Cuantitativo</div>
+        <table class="stat-tab" id="stat-tab"></table>
+      </div>
+    </div>
+    <div id="probe">
+      <div class="pr-h">Sonda interactiva (mueve el ratón sobre la pieza)</div>
+      Pasa el cursor por cualquier cara para leer σ von Mises, FS fluencia (503 MPa) y FS fatiga Marin (~85 MPa).
+    </div>
+  </aside>
+
+  <aside id="cbar">
+    <div class="cb-title">von Mises</div>
+    <div class="cb-unit">MPa (7075-T651)</div>
+    <div class="cb-row">
+      <canvas id="cb-canvas" width="22" height="250"></canvas>
+      <div class="cb-ticks" id="cb-ticks"></div>
+    </div>
+    <div class="cb-ref">
+      Fluencia Sy: <b>503 MPa</b><br>
+      Fatiga ideal: <b>159 MPa</b><br>
+      Fatiga Marin: <b>~85 MPa</b>
+    </div>
+  </aside>
+
+  <div id="legend">
+    <div class="lg-items">
+      <span class="lg-it"><span class="swatch" style="background:#d9006c"></span>Fuerza aplicada F</span>
+      <span class="lg-it"><span class="swatch" style="background:#c2410c"></span>Momento aplicado M (→→)</span>
+      <span class="lg-it"><span class="swatch" style="background:#16a34a"></span>Empotramiento FIX</span>
+      <span class="lg-it"><span class="swatch" style="background:#00378B"></span>Reacción ΣRF / ΣRM</span>
+    </div>
+    <div class="lg-hint">Arrastrar: rotar · Rueda: zoom · Clic der.: mover</div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    if (location.protocol === 'file:') {
+      document.getElementById('mesh-sub').innerHTML = '<b style="color:#b91c1c">Abrir por HTTP:</b> http://127.0.0.1:8766/fem_all_parts.html';
+    }
+
+    const wrap = document.getElementById('wrap');
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    wrap.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xedf1f6);
+
+    const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 1, 8000);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+    const dl1 = new THREE.DirectionalLight(0xffffff, 0.78);
+    dl1.position.set(500, 600, 700);
+    scene.add(dl1);
+    const dl2 = new THREE.DirectionalLight(0xdbeafe, 0.42);
+    dl2.position.set(-500, -400, -300);
+    scene.add(dl2);
+
+    const rootGroup = new THREE.Group();
+    scene.add(rootGroup);
+
+    // CAD (X, Y, Z) -> Three.js (X, Z, -Y)
+    const cad2v = (x, y, z) => new THREE.Vector3(x, z, -y);
+    const cad2dir = (x, y, z) => new THREE.Vector3(x, z, -y);
+
+    function jetColor(t) {
+      t = Math.max(0, Math.min(1, t));
+      const r = Math.min(1, Math.max(0, 1.5 - Math.abs(4 * t - 3)));
+      const g = Math.min(1, Math.max(0, 1.5 - Math.abs(4 * t - 2)));
+      const b = Math.min(1, Math.max(0, 1.5 - Math.abs(4 * t - 1)));
+      return [r, g, b];
+    }
+
+    function drawColorbar(vmax) {
+      const c = document.getElementById('cb-canvas');
+      const ctx = c.getContext('2d');
+      for (let y = 0; y < c.height; y++) {
+        const t = 1 - y / (c.height - 1);
+        const [r, g, b] = jetColor(t);
+        ctx.fillStyle = `rgb(${Math.round(r * 255)},${Math.round(g * 255)},${Math.round(b * 255)})`;
+        ctx.fillRect(0, y, c.width, 1);
+      }
+      const ticks = document.getElementById('cb-ticks');
+      ticks.innerHTML = [1, 0.75, 0.5, 0.25, 0].map(f => `<div>${(vmax * f).toFixed(0)}</div>`).join('');
+    }
+
+    function makeArrow(origin, dir, len, colorHex, shaftR = 2.6, headR = 6.2, headLen = 16) {
+      const g = new THREE.Group();
+      const d = dir.clone().normalize();
+      if (d.lengthSq() < 1e-6 || len < 2) return g;
+      const mat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.35, metalness: 0.15 });
+      const sLen = Math.max(2, len - headLen);
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(shaftR, shaftR, sLen, 12), mat);
+      shaft.position.y = sLen / 2;
+      const head = new THREE.Mesh(new THREE.ConeGeometry(headR, headLen, 14), mat);
+      head.position.y = sLen + headLen / 2;
+      g.add(shaft, head);
+      g.position.copy(origin);
+      g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d);
+      return g;
+    }
+
+    function makeMomentPseudo(origin, axisDir, scaleLen, colorHex) {
+      const g = new THREE.Group();
+      const d = axisDir.clone().normalize();
+      if (d.lengthSq() < 1e-6) return g;
+      const mat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.35, metalness: 0.15 });
+      const sLen = Math.max(25, scaleLen);
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.5, sLen, 12), mat);
+      shaft.position.y = sLen / 2;
+      // Double-headed right-hand-rule moment pseudovector (->->)
+      const h1 = new THREE.Mesh(new THREE.ConeGeometry(6.5, 13, 14), mat);
+      h1.position.y = sLen + 4;
+      const h2 = new THREE.Mesh(new THREE.ConeGeometry(6.5, 13, 14), mat);
+      h2.position.y = sLen + 14;
+      // Curved sense arc around axis (right-hand curl)
+      const arcR = Math.max(18, scaleLen * 0.34);
+      const torus = new THREE.Mesh(new THREE.TorusGeometry(arcR, 2.0, 10, 28, Math.PI * 1.45), mat);
+      torus.rotation.x = Math.PI / 2;
+      torus.position.y = sLen * 0.48;
+      g.add(shaft, h1, h2, torus);
+      g.position.copy(origin);
+      g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d);
+      return g;
+    }
+
+    let DB = null;
+    let curPartKey = null;
+    let curCaseKey = null;
+    let activeMesh = null;
+    let curPartObj = null;
+    let curVmax = 180;
+
+    const layers = {
+      mesh: new THREE.Group(),
+      wire: new THREE.Group(),
+      load: new THREE.Group(),
+      fix: new THREE.Group(),
+      react: new THREE.Group(),
+      hot: new THREE.Group(),
+    };
+    Object.values(layers).forEach(g => rootGroup.add(g));
+
+    function clearGroup(g) {
+      while (g.children.length) {
+        const c = g.children.pop();
+        if (c.geometry) c.geometry.dispose();
+      }
+    }
+
+    function applyStressColors() {
+      if (!activeMesh || !curPartObj || !curCaseKey) return;
+      const c = curPartObj.cases[curCaseKey];
+      const show = document.getElementById('chk-stress').checked;
+      const colAttr = activeMesh.geometry.getAttribute('color');
+      const vmArr = c.vm_surf;
+      const vmax = Math.max(60, Math.min(520, Math.ceil(Math.max(c.vm_interior_MPa * 1.15, 100) / 20) * 20));
+      curVmax = vmax;
+      drawColorbar(vmax);
+      for (let i = 0; i < vmArr.length; i++) {
+        if (show) {
+          const [r, g, b] = jetColor(vmArr[i] / vmax);
+          colAttr.setXYZ(i, r, g, b);
+        } else {
+          colAttr.setXYZ(i, 0.72, 0.76, 0.80);
+        }
+      }
+      colAttr.needsUpdate = true;
+    }
+
+    function rebuildOverlays() {
+      clearGroup(layers.load);
+      clearGroup(layers.fix);
+      clearGroup(layers.react);
+      clearGroup(layers.hot);
+      if (!curPartObj || !curCaseKey) return;
+
+      const p = curPartObj;
+      const c = p.cases[curCaseKey];
+      const box = new THREE.Box3().setFromObject(layers.mesh);
+      const sz = box.getSize(new THREE.Vector3()).length();
+      const arrowScale = Math.max(45, sz * 0.16);
+
+      // 1. FIX arrows (green clamp pins)
+      const matFix = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.4 });
+      for (const pt of p.fix_nodes) {
+        const v = cad2v(pt[0], pt[1], pt[2]);
+        const pin = new THREE.Mesh(new THREE.SphereGeometry(Math.max(2.6, sz * 0.008), 10, 10), matFix);
+        pin.position.copy(v);
+        layers.fix.add(pin);
+      }
+
+      // 2. Load representation (mutually exclusive)
+      const mode = document.getElementById('sel-fbd').value;
+      const refV = cad2v(c.load_ref[0], c.load_ref[1], c.load_ref[2]);
+      if (mode === 'resultant') {
+        const fDir = cad2dir(c.F_N[0], c.F_N[1], c.F_N[2]);
+        if (fDir.length() > 1) {
+          layers.load.add(makeArrow(refV, fDir, arrowScale, 0xd9006c, 3.2, 8.0, 20));
+        }
+        const mDir = cad2dir(c.M_Nm[0], c.M_Nm[1], c.M_Nm[2]);
+        if (mDir.length() > 1) {
+          layers.load.add(makeMomentPseudo(refV, mDir, arrowScale * 0.85, 0xc2410c));
+        }
+      } else {
+        const maxF = Math.max(1e-3, ...c.load_arrows.map(a => Math.hypot(a[3], a[4], a[5])));
+        for (const a of c.load_arrows) {
+          const orig = cad2v(a[0], a[1], a[2]);
+          const dv = cad2dir(a[3], a[4], a[5]);
+          const mag = dv.length();
+          if (mag > 0.05 * maxF) {
+            layers.load.add(makeArrow(orig, dv, 18 + 38 * (mag / maxF), 0xd9006c, 1.5, 4.0, 9));
+          }
+        }
+      }
+
+      // 3. Total Reaction (ΣRF + ΣRM at FIX centroid)
+      const fixC = cad2v(p.fix_centroid[0], p.fix_centroid[1], p.fix_centroid[2]);
+      const rfDir = cad2dir(c.RF_N[0], c.RF_N[1], c.RF_N[2]);
+      if (rfDir.length() > 1) {
+        layers.react.add(makeArrow(fixC, rfDir, arrowScale * 0.95, 0x00378b, 3.2, 8.0, 20));
+      }
+      const rmDir = cad2dir(c.RM_Nm[0], c.RM_Nm[1], c.RM_Nm[2]);
+      if (rmDir.length() > 1) {
+        layers.react.add(makeMomentPseudo(fixC, rmDir, arrowScale * 0.78, 0x00378b));
+      }
+
+      // 4. Hotspots (red = interior >10mm from BC, purple = absolute edge)
+      const rDot = Math.max(4.5, sz * 0.014);
+      const hInt = new THREE.Mesh(new THREE.SphereGeometry(rDot, 16, 16), new THREE.MeshStandardMaterial({ color: 0xdc2626 }));
+      hInt.position.copy(cad2v(...c.hotspot_int));
+      const hEdge = new THREE.Mesh(new THREE.SphereGeometry(rDot * 0.85, 16, 16), new THREE.MeshStandardMaterial({ color: 0x9333ea }));
+      hEdge.position.copy(cad2v(...c.hotspot_edge));
+      layers.hot.add(hInt, hEdge);
+
+      syncLayerVis();
+      updateStats();
+    }
+
+    function syncLayerVis() {
+      layers.load.visible = document.getElementById('chk-load').checked;
+      layers.fix.visible = document.getElementById('chk-fix').checked;
+      layers.react.visible = document.getElementById('chk-react').checked;
+      layers.hot.visible = document.getElementById('chk-hot').checked;
+      layers.wire.visible = document.getElementById('chk-wire').checked;
+    }
+
+    function updateStats() {
+      const p = curPartObj;
+      const c = p.cases[curCaseKey];
+      const fMag = Math.hypot(...c.F_N);
+      const mMag = Math.hypot(...c.M_Nm);
+      const rfMag = Math.hypot(...c.RF_N);
+      const rmMag = Math.hypot(...c.RM_Nm);
+      const fatStatus = c.vm_interior_MPa <= 85 ? 'PASS (≤85)' : (c.vm_interior_MPa <= 159 ? 'REVISAR FATIGA' : 'ALTO (>159)');
+      document.getElementById('bc-note').innerHTML =
+        `<b>Empotramiento FIX:</b> ${p.fix_desc}<br><b>Carga aplicada:</b> ${p.load_desc}`;
+      document.getElementById('stat-tab').innerHTML = [
+        ['Masa (Al 7075)', `${p.mass_kg.toFixed(3)} kg`],
+        ['Malla C3D10', `${p.n_nodes.toLocaleString()} nodos · ${p.n_tets.toLocaleString()} tets`],
+        ['Fuerza aplicada |F|', `${fMag.toFixed(0)} N [${c.F_N.join(', ')}]`],
+        ['Momento aplicado |M|', `${mMag.toFixed(0)} N·m [${c.M_Nm.join(', ')}]`],
+        ['Reacción |ΣRF| (err)', `${rfMag.toFixed(0)} N (${c.rf_err_pct.toFixed(3)} %)`],
+        ['Reacción |ΣRM|', `${rmMag.toFixed(0)} N·m`],
+        ['σ máx interior (>10mm)', `${c.vm_interior_MPa.toFixed(1)} MPa`],
+        ['σ pico borde (BC)', `${c.vm_edge_MPa.toFixed(1)} MPa`],
+        ['Desplazamiento máx', `${c.u_max_mm.toFixed(3)} mm`],
+        ['FS Fluencia (503 MPa)', `${c.fs_yield.toFixed(2)}×`],
+        ['Fatiga Marin (~85 MPa)', `${c.fs_fatigue_marin85.toFixed(2)}× · ${fatStatus}`],
+      ].map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
+    }
+
+    function loadPart(partKey) {
+      curPartKey = partKey;
+      curPartObj = DB.parts[partKey];
+      clearGroup(layers.mesh);
+      clearGroup(layers.wire);
+
+      const verts = curPartObj.verts;
+      const nV = verts.length / 3;
+      const pos = new Float32Array(verts.length);
+      for (let i = 0; i < nV; i++) {
+        const v = cad2v(verts[3 * i], verts[3 * i + 1], verts[3 * i + 2]);
+        pos[3 * i] = v.x; pos[3 * i + 1] = v.y; pos[3 * i + 2] = v.z;
+      }
+      const geom = new THREE.BufferGeometry();
+      geom.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geom.setAttribute('color', new THREE.BufferAttribute(new Float32Array(verts.length), 3));
+      geom.setIndex(curPartObj.tris);
+      geom.computeVertexNormals();
+
+      activeMesh = new THREE.Mesh(geom, new THREE.MeshStandardMaterial({
+        vertexColors: true, roughness: 0.42, metalness: 0.12, side: THREE.DoubleSide,
+      }));
+      layers.mesh.add(activeMesh);
+      const wire = new THREE.LineSegments(new THREE.WireframeGeometry(geom), new THREE.LineBasicMaterial({ color: 0x334155, opacity: 0.35, transparent: true }));
+      layers.wire.add(wire);
+
+      // Fit camera cleanly to part bounding sphere
+      const box = new THREE.Box3().setFromObject(activeMesh);
+      const center = box.getCenter(new THREE.Vector3());
+      const radius = box.getBoundingSphere(new THREE.Sphere()).radius;
+      controls.target.copy(center);
+      camera.position.copy(center).add(new THREE.Vector3(radius * 1.9, radius * 1.15, radius * 1.9));
+      controls.update();
+
+      // Build case buttons
+      const cl = document.getElementById('case-list');
+      const keys = Object.keys(curPartObj.cases);
+      curCaseKey = keys[0];
+      cl.innerHTML = keys.map((k, idx) =>
+        `<button class="case-btn${idx === 0 ? ' active' : ''}" data-case="${k}">${curPartObj.cases[k].label}</button>`
+      ).join('');
+      cl.querySelectorAll('.case-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          cl.querySelectorAll('.case-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          curCaseKey = btn.dataset.case;
+          applyStressColors();
+          rebuildOverlays();
+        });
+      });
+
+      document.getElementById('mesh-sub').textContent = `${curPartObj.mass_kg.toFixed(3)} kg · ${curPartObj.n_nodes.toLocaleString()} nodos C3D10`;
+      applyStressColors();
+      rebuildOverlays();
+    }
+
+    // Hover probe
+    const ray = new THREE.Raycaster();
+    const mouse = new THREE.Vector2();
+    renderer.domElement.addEventListener('pointermove', (e) => {
+      if (!activeMesh || !curPartObj || !curCaseKey) return;
+      mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+      mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      ray.setFromCamera(mouse, camera);
+      const hits = ray.intersectObject(activeMesh, false);
+      if (!hits.length) return;
+      const h = hits[0];
+      const f = h.face;
+      const vmArr = curPartObj.cases[curCaseKey].vm_surf;
+      const s = (vmArr[f.a] + vmArr[f.b] + vmArr[f.c]) / 3;
+      const cx = h.point.x, cy = -h.point.z, cz = h.point.y;
+      document.getElementById('probe').innerHTML =
+        `<div class="pr-h">Sonda FEM: σ = ${s.toFixed(1)} MPa</div>` +
+        `FS Fluencia (503): <b>${(503 / Math.max(0.1, s)).toFixed(2)}×</b> · FS Marin (85): <b>${(85 / Math.max(0.1, s)).toFixed(2)}×</b><br>` +
+        `CAD (mm): X=${cx.toFixed(1)}, Y=${cy.toFixed(1)}, Z=${cz.toFixed(1)}`;
+    });
+
+    ['chk-load', 'chk-fix', 'chk-react', 'chk-hot', 'chk-wire'].forEach(id => {
+      document.getElementById(id).addEventListener('change', syncLayerVis);
+    });
+    document.getElementById('chk-stress').addEventListener('change', applyStressColors);
+    document.getElementById('sel-fbd').addEventListener('change', rebuildOverlays);
+    document.getElementById('sel-part').addEventListener('change', (e) => loadPart(e.target.value));
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    async function init() {
+      try {
+        const res = await fetch('./fem_all_parts.json?v=' + Date.now());
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        DB = await res.json();
+        const sel = document.getElementById('sel-part');
+        const keys = Object.keys(DB.parts);
+        sel.innerHTML = keys.map(k => `<option value="${k}">${DB.parts[k].name}</option>`).join('');
+        loadPart(keys[0]);
+      } catch (err) {
+        document.getElementById('mesh-sub').textContent = 'Error cargando fem_all_parts.json: ' + err.message;
+      }
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    init();
+    animate();
+  </script>
+</body>
+</html>
